@@ -165,7 +165,7 @@ def test_network_errors_never_expose_the_url() -> None:
 
 
 def test_response_size_is_bounded(monkeypatch: pytest.MonkeyPatch) -> None:
-    import moodlebridge.transport as t
+    from moodlebridge import transport as t
 
     monkeypatch.setattr(t, "MAX_JSON_BYTES", 10)
     with pytest.raises(ProtocolError, match="too large"):

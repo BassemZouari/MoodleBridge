@@ -40,11 +40,14 @@ def check_token(token: str) -> str:
 
 
 class TokenStore(Protocol):
-    def get(self, site: Site) -> str | None: ...
+    def get(self, site: Site) -> str | None:
+        """Return the stored token for *site*, or ``None``."""
 
-    def set(self, site: Site, token: str) -> None: ...
+    def set(self, site: Site, token: str) -> None:
+        """Store *token* for *site*, replacing any previous one."""
 
-    def delete(self, site: Site) -> bool: ...
+    def delete(self, site: Site) -> bool:
+        """Delete the token for *site*; return whether one existed."""
 
 
 class KeyringStore:

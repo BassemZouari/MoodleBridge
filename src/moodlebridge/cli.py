@@ -742,8 +742,8 @@ def build_parser() -> argparse.ArgumentParser:
     course_arg(p)
     p.add_argument("destination", help="folder for this course's files")
     p.add_argument("--dry-run", action="store_true", help="show what would happen")
-    p = add("mcp", cmd_mcp, "run the MCP server on stdio (for AI assistants)")
-    p = add("mcp-config", cmd_mcp_config, "print an MCP client configuration snippet")
+    add("mcp", cmd_mcp, "run the MCP server on stdio (for AI assistants)")
+    add("mcp-config", cmd_mcp_config, "print an MCP client configuration snippet")
     return parser
 
 

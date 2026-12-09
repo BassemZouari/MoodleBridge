@@ -148,5 +148,5 @@ def test_keyring_store_uses_canonical_url(monkeypatch: pytest.MonkeyPatch) -> No
     store.set(s, TOKEN)
     assert backend.data == {("moodlebridge", "https://moodle.example.org"): TOKEN}
     assert store.get(site("renamed")) == TOKEN
-    assert store.delete(s) is True
-    assert store.delete(s) is False
+    first, second = store.delete(s), store.delete(s)
+    assert (first, second) == (True, False)
