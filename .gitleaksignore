@@ -1,0 +1,2 @@
+# Synthetic token used by the in-memory fake Moodle in unit tests.
+tests/fakemoodle.py:generic-api-key:18

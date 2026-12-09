@@ -1,0 +1,49 @@
+# Disposable Moodle site for MoodleBridge's integration tests.
+# Managed by integration/lab.py; see docs/development.md.
+# Images are pinned by digest so every run tests the same stack.
+
+name: moodlebridge-it
+
+services:
+  db:
+    image: docker.io/library/postgres@sha256:e711be2c7ff64c9eb8883fc87571621be6caa2f943d825a49e5d20ac5b0221d7
+    environment:
+      POSTGRES_DB: moodle
+      POSTGRES_USER: moodle
+      POSTGRES_PASSWORD: moodle-lab
+    volumes:
+      - db:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U moodle -d moodle"]
+      interval: 2s
+      timeout: 5s
+      retries: 60
+
+  moodle:
+    image: docker.io/moodlehq/moodle-php-apache@sha256:04a57da386509096b0c686215e472395773f641ca14b89633420d83c3ffe29fc
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      MOODLE_WWWROOT: ${MOODLE_WWWROOT:-https://localhost:8443}
+    volumes:
+      - source:/var/www/html
+      - moodledata:/var/www/moodledata
+
+  proxy:
+    image: docker.io/library/caddy@sha256:003a97808e781aa9f7e75cc2f43d34d461099031faf5e20faefb9f61126836f0
+    command: caddy reverse-proxy --from https://localhost:8443 --to http://moodle:80 --internal-certs
+    depends_on:
+      - moodle
+    ports:
+      - "127.0.0.1:8443:8443"
+    volumes:
+      - caddy:/data
+
+volumes:
+  source:
+    name: moodlebridge-it-source
+    external: true
+  db:
+  moodledata:
+  caddy:
