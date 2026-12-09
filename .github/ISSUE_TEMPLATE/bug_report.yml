@@ -1,0 +1,34 @@
+name: Bug report
+description: Something does not work as documented.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Never paste tokens, passwords, `moodlemobile://` links, or other people's data.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: The command you ran, what you expected and what happened instead. Include the full error message.
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: MoodleBridge version
+      description: Output of `moodlebridge --version`
+    validations:
+      required: true
+  - type: input
+    id: platform
+    attributes:
+      label: Operating system and Python version
+      placeholder: e.g. Windows 11, Python 3.13
+    validations:
+      required: true
+  - type: input
+    id: moodle
+    attributes:
+      label: Moodle version
+      description: Shown by `moodlebridge doctor`, if you can connect.

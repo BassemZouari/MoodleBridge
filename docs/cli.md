@@ -1,0 +1,151 @@
+# CLI reference
+
+```text
+moodlebridge [-s SITE] [--json] [--config PATH] COMMAND [options]
+```
+
+The global options can also come after the command:
+`moodlebridge courses --json --site uni`.
+
+| Option | Meaning |
+| --- | --- |
+| `-s`, `--site NAME` | Use this configured site instead of the default |
+| `--json` | Print machine-readable JSON on standard output. Errors go to standard error as JSON. |
+| `--config PATH` | Use another configuration file |
+| `--version` | Print the version |
+
+`COURSE` arguments accept a course ID, a short name or a unique part of the
+full name. Use `moodlebridge COMMAND --help` for every option.
+
+## Sites and login
+
+| Command | Description |
+| --- | --- |
+| `site add NAME URL [--default] [--ca-file PEM] [--no-check]` | Register a site. By default, MoodleBridge contacts the site first to confirm it works. |
+| `site list` | List configured sites |
+| `site default NAME` | Set the default site |
+| `site remove NAME` | Remove a site and its stored token |
+| `login [--method browser\|password\|token] [--username U] [--no-browser]` | Sign in and store a token ([authentication](authentication.md)) |
+| `logout` | Delete the stored token |
+| `whoami` | Show the account and site behind the token |
+| `doctor` | Show the site version and the features available to your token |
+
+## Courses and content
+
+| Command | Description |
+| --- | --- |
+| `courses [--all]` | Enrolled courses. `--all` includes hidden courses. |
+| `search TEXT [--page N]` | Search the course catalogue |
+| `contents COURSE` | Sections and activities, with dates |
+| `files COURSE` | Downloadable files with their URLs |
+| `pages COURSE [--module ID]` | List pages, or print one page as text |
+| `read URL` | Print the text of a course file (PDF, HTML or plain text) |
+| `download URL [-o DIR] [--force]` | Save one file |
+| `sync COURSE DIR [--dry-run]` | Mirror all course files into a folder (see below) |
+
+## Work and grades
+
+| Command | Description |
+| --- | --- |
+| `deadlines [--days N] [-c COURSE]` | Upcoming items from the timeline (at most 400). Overdue items are included for 7 days. |
+| `assignments [-c COURSE]` | Assignments with due dates |
+| `submission ASSIGNMENT_ID` | Your submission status, grade and feedback |
+| `quizzes [-c COURSE]` | Quizzes with open and close times |
+| `grades [-c COURSE]` | Grade overview, or one course's grade report |
+
+## Communication
+
+| Command | Description |
+| --- | --- |
+| `announcements COURSE [--limit N]` | Recent announcements, newest first |
+| `forums COURSE` | A course's forums |
+| `discussions FORUM_ID [--page N]` | Discussions in a forum |
+| `discussion DISCUSSION_ID` | All posts of a discussion |
+| `notifications [--limit N]` | Recent notifications |
+
+## AI assistants
+
+| Command | Description |
+| --- | --- |
+| `mcp` | Run the MCP server on stdio ([MCP server](mcp.md)) |
+| `mcp-config` | Print a client configuration snippet |
+
+## Sync
+
+`sync` mirrors a course into a folder:
+
+```text
+Algorithms/
+├── .moodlebridge-sync.json
+├── 00 General/
+│   └── syllabus.pdf
+└── 01 Week 1/
+    ├── slides.pdf                      single-file resource
+    └── Exercise sheets/                folder activity
+        ├── sheet1.pdf
+        └── solutions/sheet1-solution.pdf
+```
+
+The manifest `.moodlebridge-sync.json` records what MoodleBridge downloaded.
+Each file gets one of these outcomes:
+
+| Outcome | Meaning |
+| --- | --- |
+| `new` | The file was downloaded for the first time |
+| `updated` | The file changed on Moodle and your copy was unchanged, so it was replaced |
+| `restored` | You deleted a synced file, so it was downloaded again |
+| `unchanged` | Nothing to do |
+| `kept` | Your local file differs from what was synced, or existed before, so it was left alone |
+| `skipped` | The file is larger than the size limit (512 MB) |
+| `failed` | The download failed. The command exits with an error after finishing the others. |
+
+Files are never deleted, even when they disappear from Moodle. A folder can
+only hold one course from one site. Names are sanitized for Windows, macOS and
+Linux.
+
+## Configuration
+
+Sites are stored in a small TOML file:
+
+| Platform | Default location |
+| --- | --- |
+| Windows | `%APPDATA%\MoodleBridge\config.toml` |
+| macOS | `~/Library/Application Support/MoodleBridge/config.toml` |
+| Linux | `$XDG_CONFIG_HOME/moodlebridge/config.toml` (default `~/.config/...`) |
+
+Override the location with `--config` or the `MOODLEBRIDGE_CONFIG` environment
+variable.
+
+```toml
+# MoodleBridge configuration. Tokens are stored in the system keyring.
+
+default_site = "uni"
+
+[sites.uni]
+url = "https://moodle.example.org"
+user_id = 1234
+```
+
+`user_id` is recorded at login and checked on every connection. `ca_file`
+(optional) points to a PEM file with a private certificate authority.
+
+| Environment variable | Purpose |
+| --- | --- |
+| `MOODLEBRIDGE_CONFIG` | Configuration file path |
+| `MOODLEBRIDGE_TOKEN_<SITE>` | Token for a site, overriding the keyring. For example, `MOODLEBRIDGE_TOKEN_UNI`; hyphens in site names become underscores. |
+
+## Exit codes
+
+| Code | Meaning |
+| --- | --- |
+| 0 | Success |
+| 1 | General error, such as configuration, an invalid argument or an incomplete sync |
+| 2 | Invalid command line |
+| 3 | Authentication failed or the token expired. Run `moodlebridge login`. |
+| 4 | Access denied by Moodle |
+| 5 | Not supported: the site does not offer this feature, or a file type cannot be read |
+| 6 | Network or TLS error |
+| 130 | Interrupted |
+
+With `--json`, errors are printed to standard error as
+`{"error": "<code>", "message": "..."}`.

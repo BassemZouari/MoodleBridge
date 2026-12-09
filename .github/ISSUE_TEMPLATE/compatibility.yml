@@ -1,0 +1,28 @@
+name: Compatibility report
+description: Tell us whether MoodleBridge works with your Moodle site.
+labels: [compatibility]
+body:
+  - type: input
+    id: moodle
+    attributes:
+      label: Moodle version
+      description: From `moodlebridge doctor`
+    validations:
+      required: true
+  - type: dropdown
+    id: login
+    attributes:
+      label: Login method that worked
+      options: [browser, password, token, none]
+    validations:
+      required: true
+  - type: textarea
+    id: doctor
+    attributes:
+      label: Output of `moodlebridge doctor`
+      description: Feel free to remove your username and the site address.
+      render: text
+  - type: textarea
+    id: notes
+    attributes:
+      label: Anything that did not work?
