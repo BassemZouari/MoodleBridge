@@ -51,6 +51,22 @@ For more, see [Getting started](docs/getting-started.md) and the
 
 ## Example CLI output
 
+<picture>
+  <source media="(prefers-reduced-motion: reduce)" srcset="docs/assets/readme/moodle-cli-demo-final.png">
+  <img src="docs/assets/readme/moodle-cli-demo.gif" alt="MoodleBridge v1.0.0 synthetic CLI output: two courses, Exercise 1 graded 18 out of 20, and three course files." width="648">
+</picture>
+
+~~~console
+moodlebridge courses
+moodlebridge grades -c ALG
+moodlebridge files ALG
+~~~
+
+*Actual v1.0.0 CLI results against the project's [offline synthetic Moodle fixture](tests/fakemoodle.py). Selected fields, file URLs omitted, edited frame pacing. No real account data or timing benchmark.* [Static final result](docs/assets/readme/moodle-cli-demo-final.png)
+
+<details>
+<summary>More CLI examples (illustrative)</summary>
+
 Illustrative course names and results; actual output depends on your Moodle site.
 
 ```console
@@ -73,6 +89,8 @@ $ moodlebridge sync ALG ~/Courses/Algorithms
 
 3 downloaded (130 B), 0 unchanged, 0 kept, 0 skipped or failed
 ```
+
+</details>
 
 ## Integration model
 
