@@ -39,6 +39,15 @@ $ moodlebridge sync ALG ~/Courses/Algorithms
 3 downloaded (130 B), 0 unchanged, 0 kept, 0 skipped or failed
 ```
 
+## Integration model
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/readme/overview-dark.svg">
+  <img src="docs/assets/readme/overview-light.svg" alt="Terminal CLI and read-only MCP server share MoodleBridge client logic. The client uses allow-listed functions through HTTPS to the Moodle mobile web service. Login stays outside MCP, and stored tokens use the operating system credential store.">
+</picture>
+
+The CLI and MCP server share the same read-only client. See [Architecture](docs/architecture.md) for the full module graph.
+
 ## Why MoodleBridge
 
 - **Works with standard Moodle sites.** It needs only the *mobile web service*,
