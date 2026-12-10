@@ -1,9 +1,6 @@
 # MoodleBridge
 
-[![CI](https://github.com/bassemzouari/MoodleBridge/actions/workflows/ci.yml/badge.svg)](https://github.com/bassemzouari/MoodleBridge/actions/workflows/ci.yml)
-[![Moodle integration](https://github.com/bassemzouari/MoodleBridge/actions/workflows/integration.yml/badge.svg)](https://github.com/bassemzouari/MoodleBridge/actions/workflows/integration.yml)
-[![Python 3.12 | 3.13 | 3.14](https://img.shields.io/badge/python-3.12%20%7C%203.13%20%7C%203.14-blue)](pyproject.toml)
-[![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE)
+[![CI](https://github.com/bassemzouari/MoodleBridge/actions/workflows/ci.yml/badge.svg)](https://github.com/bassemzouari/MoodleBridge/actions/workflows/ci.yml) [![Moodle integration](https://github.com/bassemzouari/MoodleBridge/actions/workflows/integration.yml/badge.svg)](https://github.com/bassemzouari/MoodleBridge/actions/workflows/integration.yml) [![Python 3.12 | 3.13 | 3.14](https://img.shields.io/badge/python-3.12%20%7C%203.13%20%7C%203.14-blue)](pyproject.toml) [![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 
 **Read-only access to your Moodle courses from the terminal and from AI assistants.**
 
@@ -17,6 +14,44 @@ VS Code and other MCP clients, you can:
 - check grades and feedback
 - extract text from course PDFs
 - mirror a course's files to a folder
+
+[Install v1.0.0](#install) · [MCP setup](docs/mcp.md) · [Release files](https://github.com/bassemzouari/MoodleBridge/releases/tag/v1.0.0)
+
+## Install
+
+MoodleBridge needs Python 3.12 or newer. Install it as a standalone command
+with [uv](https://docs.astral.sh/uv/) or [pipx](https://pipx.pypa.io/):
+
+```console
+uv tool install git+https://github.com/bassemzouari/MoodleBridge@v1.0.0
+# or
+pipx install git+https://github.com/bassemzouari/MoodleBridge@v1.0.0
+```
+
+Every [GitHub release](https://github.com/bassemzouari/MoodleBridge/releases)
+also includes a wheel and a source archive.
+
+## Quick start
+
+```console
+moodlebridge site add uni https://moodle.example.org   # checks the site and its login method
+moodlebridge login                                     # browser SSO, password or token
+moodlebridge doctor                                    # shows which features your site offers
+moodlebridge courses
+moodlebridge deadlines --days 7
+moodlebridge announcements ALG
+moodlebridge files ALG
+moodlebridge read <file URL from 'files'>              # prints a PDF, HTML or text file as text
+```
+
+You can refer to a course by its ID, its short name or a unique part of its
+name. Add `--json` to any command for machine-readable output.
+For more, see [Getting started](docs/getting-started.md) and the
+[CLI reference](docs/cli.md).
+
+## Example CLI output
+
+Illustrative course names and results; actual output depends on your Moodle site.
 
 ```console
 $ moodlebridge deadlines
@@ -65,38 +100,6 @@ The CLI and MCP server share the same read-only client. See [Architecture](docs/
   overwrites a file you changed locally.
 - **Tested against real Moodle.** CI checks every change against freshly
   installed Moodle 4.5 LTS and 5.3 sites, on top of more than 190 unit tests.
-
-## Install
-
-MoodleBridge needs Python 3.12 or newer. Install it as a standalone command
-with [uv](https://docs.astral.sh/uv/) or [pipx](https://pipx.pypa.io/):
-
-```console
-uv tool install git+https://github.com/bassemzouari/MoodleBridge@v1.0.0
-# or
-pipx install git+https://github.com/bassemzouari/MoodleBridge@v1.0.0
-```
-
-Every [GitHub release](https://github.com/bassemzouari/MoodleBridge/releases)
-also includes a wheel and a source archive.
-
-## Quick start
-
-```console
-moodlebridge site add uni https://moodle.example.org   # checks the site and its login method
-moodlebridge login                                     # browser SSO, password or token
-moodlebridge doctor                                    # shows which features your site offers
-moodlebridge courses
-moodlebridge deadlines --days 7
-moodlebridge announcements ALG
-moodlebridge files ALG
-moodlebridge read <file URL from 'files'>              # prints a PDF, HTML or text file as text
-```
-
-You can refer to a course by its ID, its short name or a unique part of its
-name. Add `--json` to any command for machine-readable output.
-For more, see [Getting started](docs/getting-started.md) and the
-[CLI reference](docs/cli.md).
 
 ## Use it from an AI assistant
 
