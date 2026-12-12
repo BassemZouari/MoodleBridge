@@ -166,9 +166,23 @@ Each file gets one of these outcomes:
 | `skipped` | The file is larger than the size limit (512 MB) |
 | `failed` | The download failed. The command exits with an error after finishing the others. |
 
-Files are never deleted, even when they disappear from Moodle. A folder can
-only hold one course from one site. Names are sanitized for Windows, macOS and
-Linux.
+Files are never deleted when they disappear from Moodle. A folder is bound to
+one site, course and authenticated account (manifest version 2).
+Version 1 manifests lack account ownership and are refused, including for dry
+runs. Use a fresh destination, or explicitly archive the old manifest outside
+the destination and keep the existing files as unmanaged local files. They
+will not be automatically adopted or overwritten. Keep the archived manifest
+as a recovery record.
+
+A destination lock prevents simultaneous MoodleBridge sync writers. If an
+interrupted run leaves `.moodlebridge-sync.lock`, remove it only after
+confirming no sync is active. Dry runs do not create a lock or manifest.
+New and restored files use atomic no-overwrite publication (hard links on
+POSIX; filesystems without support fail safely). Existing managed files are
+hashed again after download, before replacement. Do not edit the destination
+during sync: external editors do not honor the lock and there remains a small
+check/replace race. Use a trusted local directory, not an actively shared
+or externally modified folder. Names are sanitized for Windows, macOS and Linux.
 
 ## Configuration
 

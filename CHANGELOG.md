@@ -4,6 +4,14 @@ All notable changes to MoodleBridge are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project uses
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Fixed
+
+- Bind sync manifests to the authenticated account, reject ambiguous legacy
+  ownership and concurrent sync writers, and preserve local files appearing
+  or changing during downloads. New file publication cannot replace an existing file.
+
 ## [1.2.0] - 2026-12-12
 
 ### Added

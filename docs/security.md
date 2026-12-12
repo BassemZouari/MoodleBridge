@@ -75,11 +75,14 @@ them.
 
 ### Damage to local files
 
-`sync` writes through temporary files and atomic renames, never deletes,
-never overwrites a file that was not written by a previous sync or was changed
-since, stays inside the destination folder (symbolic links that escape it are
-refused) and refuses to mix two courses or sites in one folder. `download`
-refuses to overwrite unless `--force` is given.
+`sync` binds its manifest to a site, course and authenticated account,
+excludes concurrent sync writers, and publishes new files without replacing
+existing files. Managed updates recheck the previous content after download.
+Linked destination paths are refused. Do not edit the destination during sync:
+non-cooperating editors can still race the final check and replacement.
+Use a trusted local directory, not an actively shared folder. Legacy manifests
+without an account binding are refused. `download` refuses to overwrite unless
+`--force` is given.
 
 ### Excessive load on the Moodle site
 

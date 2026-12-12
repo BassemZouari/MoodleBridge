@@ -42,7 +42,7 @@ flowchart LR
 | `transport.py` | One `httpx.Client` per site: TLS, no redirects, no proxies from the environment, bounded retries, Moodle error classification, bounded and streamed downloads, log redaction. |
 | `client.py` | `MoodleClient`: the allow-list of web service functions, the site identity check, and one method per feature returning frozen dataclasses from `models.py`. Responses are parsed defensively; unexpected shapes become `ProtocolError`s. |
 | `auth.py` | The three login methods and the public site probe. |
-| `sync.py` | Plans a folder layout from course contents and mirrors files with a manifest, without ever deleting or overwriting local changes. |
+| `sync.py` | Plans a folder layout from course contents and mirrors files with a manifest, with account-bound manifests, exclusive sync writers and checked updates. |
 | `documents.py`, `text.py` | Text extraction from PDF (pypdf), HTML and plain text, with size limits. |
 | `app.py` | Glue: opens a client for a configured site and resolves course references. |
 | `cli.py`, `mcp_server.py` | Front ends. They format records and map errors to exit codes or MCP tool errors. |
