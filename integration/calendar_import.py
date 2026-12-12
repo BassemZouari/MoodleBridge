@@ -42,9 +42,20 @@ def read_events(config: Path) -> list[dict[str, Any]]:
         "2030-02-01",
         "2030-02-04",
     )
-    events = json.loads(result)
-    if not isinstance(events, list):
-        raise AssertionError(f"Expected event list, got {events!r}")
+    return parse_events(result)
+
+
+def parse_events(output: str) -> list[dict[str, Any]]:
+    # khal can print a separate JSON array for each day, not one array
+    # covering the entire requested date range.
+    events: list[dict[str, Any]] = []
+    for line in output.splitlines():
+        if not line.strip():
+            continue
+        group = json.loads(line)
+        if not isinstance(group, list) or not all(isinstance(item, dict) for item in group):
+            raise AssertionError(f"Expected a JSON event array, got {group!r}")
+        events.extend(group)
     return events
 
 
