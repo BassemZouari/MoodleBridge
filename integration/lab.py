@@ -163,6 +163,10 @@ def teacher_rest_probe() -> None:
         raise SystemExit("Unexpected synthetic lab directory.")
     compose("cp", str(HERE / "local_mbteacherlab"), f"moodle:{root}/local/mbteacherlab")
     compose("cp", str(STATE / "ca.pem"), "moodle:/tmp/mbteacherlab-ca.pem")
+    # The copied public CA may retain the source file's restrictive mode.
+    # Only this certificate (not the CA private key) needs to be readable.
+    compose("exec", "-T", "moodle", "chmod", "0644", "/tmp/mbteacherlab-ca.pem")
+    compose("exec", "-T", "-u", "www-data", "moodle", "test", "-r", "/tmp/mbteacherlab-ca.pem")
     for path in sorted((HERE / "local_mbteacherlab").rglob("*.php")):
         relative = path.relative_to(HERE / "local_mbteacherlab").as_posix()
         php("-l", f"{root}/local/mbteacherlab/{relative}")
