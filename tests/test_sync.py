@@ -1,13 +1,16 @@
 import json
 import os
+import subprocess
+import sys
 from pathlib import Path
 
 import pytest
 
+from moodlebridge import sync as sync_module
 from moodlebridge.client import MoodleClient
 from moodlebridge.errors import SyncError
-from moodlebridge.sync import MANIFEST, plan, safe_name, sync_course
-from tests.fakemoodle import BASE, FakeMoodle
+from moodlebridge.sync import LOCK, MANIFEST, plan, safe_name, sync_course
+from tests.fakemoodle import BASE, USER_ID, FakeMoodle
 
 
 @pytest.mark.parametrize(
@@ -62,6 +65,9 @@ def test_sync_lifecycle(client: MoodleClient, fake: FakeMoodle, tmp_path: Path) 
     assert (root / "00 General" / "syllabus.pdf").read_bytes() == b"%PDF-fake!!"
     assert (root / "01 Week 1_ Sorting" / "Slides" / "extra" / "deep.txt").read_bytes() == b"deep"
     assert read_manifest(root)["site"] == BASE
+    assert read_manifest(root)["user_id"] == USER_ID
+    assert read_manifest(root)["version"] == 2
+    assert not (root / LOCK).exists()
     assert not list(root.rglob("*.part"))
 
     again = sync_course(client, 101, root)
@@ -169,15 +175,209 @@ def test_symlink_escape_is_refused(client: MoodleClient, tmp_path: Path) -> None
 def test_local_write_errors_fail_one_file_only(
     client: MoodleClient, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    real_replace = os.replace
+    publish = sync_module._publish_new
 
-    def replace(src: str, dst: str) -> None:
-        if str(dst).endswith("syllabus.pdf"):
+    def replace(src: Path, dst: Path) -> None:
+        if dst.name == "syllabus.pdf":
             raise PermissionError(13, "The file is in use")
-        real_replace(src, dst)
+        publish(src, dst)
 
-    monkeypatch.setattr(os, "replace", replace)
+    monkeypatch.setattr(sync_module, "_publish_new", replace)
     report = sync_course(client, 101, tmp_path)
     assert [i.action for i in report.items] == ["failed", "new", "new"]
     assert report.items[0].detail == "The file is in use"
     assert not list(tmp_path.rglob("*.part"))
+
+
+def test_manifest_account_binding(client, fake, tmp_path, monkeypatch):
+    from dataclasses import replace
+
+    sync_course(client, 101, tmp_path)
+    before = (tmp_path / MANIFEST).read_bytes()
+    identity = client.info()
+    monkeypatch.setattr(client, "info", lambda: replace(identity, user_id=USER_ID + 1))
+    requests = len(fake.requests)
+    for dry in (False, True):
+        with pytest.raises(SyncError, match="another course, site or account"):
+            sync_course(client, 101, tmp_path, dry_run=dry)
+    assert len(fake.requests) == requests
+    assert (tmp_path / MANIFEST).read_bytes() == before
+    assert not (tmp_path / LOCK).exists()
+
+
+def test_legacy_manifest_refused_without_adoption(client, fake, tmp_path):
+    sync_course(client, 101, tmp_path)
+    old = read_manifest(tmp_path)
+    old["version"] = 1
+    del old["user_id"]
+    manifest = tmp_path / MANIFEST
+    manifest.write_text(json.dumps(old))
+    before = manifest.read_bytes()
+    for dry in (False, True):
+        with pytest.raises(SyncError, match="Legacy sync manifest"):
+            sync_course(client, 101, tmp_path, dry_run=dry)
+    assert manifest.read_bytes() == before
+    assert not (tmp_path / LOCK).exists()
+    # Explicit archive preserves ownership evidence and leaves files unmanaged.
+    manifest.rename(tmp_path / "manifest-v1-backup.json")
+    result = sync_course(client, 101, tmp_path)
+    assert [item.action for item in result.items] == ["kept"] * 3
+    assert read_manifest(tmp_path)["files"] == {}
+    assert (tmp_path / "manifest-v1-backup.json").read_bytes() == before
+
+
+def test_new_file_appears_during_download(client, tmp_path, monkeypatch):
+    download = client.download
+    target = tmp_path / "00 General" / "syllabus.pdf"
+
+    def concurrent_write(url, handle, **kwargs):
+        if url.split("?", 1)[0].endswith("/syllabus.pdf"):
+            target.write_bytes(b"new local file")
+        return download(url, handle, **kwargs)
+
+    monkeypatch.setattr(client, "download", concurrent_write)
+    result = sync_course(client, 101, tmp_path)
+    assert result.items[0].action == "kept"
+    assert target.read_bytes() == b"new local file"
+    assert "00 General/syllabus.pdf" not in read_manifest(tmp_path)["files"]
+    assert not list(tmp_path.rglob("*.part"))
+
+
+@pytest.mark.parametrize("change", ["edit", "same_size_edit", "delete", "restore_race"])
+def test_managed_target_changes_during_download(client, fake, tmp_path, monkeypatch, change):
+    sync_course(client, 101, tmp_path)
+    target = tmp_path / "00 General" / "syllabus.pdf"
+    entry = read_manifest(tmp_path)["files"]["00 General/syllabus.pdf"]
+    contents = fake.handlers["core_course_get_contents"]({})
+    contents[0]["modules"][1]["contents"][0]["timemodified"] += 60
+    fake.handlers["core_course_get_contents"] = lambda p: contents
+    fake.files["/30/mod_resource/content/1/syllabus.pdf"] = b"%PDF-new!!!"
+    download = client.download
+    if change == "restore_race":
+        target.unlink()
+
+    def concurrent_write(url, handle, **kwargs):
+        if url.split("?", 1)[0].endswith("/syllabus.pdf"):
+            if change == "delete":
+                target.unlink()
+            elif change == "same_size_edit":
+                before = target.stat()
+                target.write_bytes(b"%PDF-mine!!")
+                os.utime(target, ns=(before.st_atime_ns, before.st_mtime_ns))
+            else:
+                target.write_bytes(b"local edit")
+        return download(url, handle, **kwargs)
+
+    monkeypatch.setattr(client, "download", concurrent_write)
+    result = sync_course(client, 101, tmp_path)
+    assert result.items[0].action == "kept"
+    if change == "delete":
+        assert not target.exists()
+    else:
+        expected = b"%PDF-mine!!" if change == "same_size_edit" else b"local edit"
+        assert target.read_bytes() == expected
+    assert read_manifest(tmp_path)["files"]["00 General/syllabus.pdf"] == entry
+    assert not list(tmp_path.rglob("*.part"))
+
+
+def test_destination_lock_excludes_competing_sync(client, tmp_path, monkeypatch):
+    download = client.download
+    checked = False
+
+    def concurrent_sync(url, handle, **kwargs):
+        nonlocal checked
+        if not checked:
+            checked = True
+            assert read_manifest(tmp_path)["user_id"] == USER_ID
+            with pytest.raises(SyncError, match="Destination is locked"):
+                sync_course(client, 101, tmp_path)
+        return download(url, handle, **kwargs)
+
+    monkeypatch.setattr(client, "download", concurrent_sync)
+    result = sync_course(client, 101, tmp_path)
+    assert checked and result.count("new") == 3
+    assert not (tmp_path / LOCK).exists()
+
+
+def test_existing_lock_is_preserved(client, fake, tmp_path):
+    lock = tmp_path / LOCK
+    lock.write_bytes(b"existing lock")
+    with pytest.raises(SyncError, match="Destination is locked"):
+        sync_course(client, 101, tmp_path)
+    assert lock.read_bytes() == b"existing lock"
+    assert not fake.requests
+    assert not (tmp_path / MANIFEST).exists()
+
+
+def test_dry_run_no_lock_or_manifest(client, tmp_path):
+    report = sync_course(client, 101, tmp_path, dry_run=True)
+    assert report.count("new") == 3
+    assert not list(tmp_path.iterdir())
+
+
+@pytest.mark.skipif(os.name == "nt", reason="symlink creation needs privileges on Windows")
+def test_link_inside_destination_refused(client, tmp_path):
+    root = tmp_path / "root"
+    root.mkdir()
+    target = root / "other"
+    target.mkdir()
+    (root / "00 General").symlink_to(target, target_is_directory=True)
+    with pytest.raises(SyncError, match="linked sync paths"):
+        sync_course(client, 101, root)
+    assert not list(target.iterdir())
+    assert not (root / LOCK).exists()
+
+
+def test_destination_lock_cross_process(tmp_path):
+    script = (
+        "import sys; from pathlib import Path; "
+        "from moodlebridge.sync import _destination_lock; "
+        "from moodlebridge.errors import SyncError\n"
+        "try:\n"
+        "    with _destination_lock(Path(sys.argv[1])): print('acquired')\n"
+        "except SyncError as exc:\n"
+        "    print(exc.code); sys.exit(7)\n"
+    )
+    command = [sys.executable, "-c", script, str(tmp_path)]
+    with sync_module._destination_lock(tmp_path):
+        blocked = subprocess.run(command, capture_output=True, text=True, timeout=20)  # noqa: S603 - fixed interpreter and synthetic test script
+        assert blocked.returncode == 7, blocked.stderr
+        assert blocked.stdout.strip() == "sync_busy"
+        assert (tmp_path / LOCK).exists()
+    available = subprocess.run(command, capture_output=True, text=True, timeout=20)  # noqa: S603 - fixed interpreter and synthetic test script
+    assert available.returncode == 0, available.stderr
+    assert available.stdout.strip() == "acquired"
+    assert not (tmp_path / LOCK).exists()
+
+
+def test_publish_new_never_overwrites(tmp_path):
+    source = tmp_path / "temporary"
+    target = tmp_path / "existing"
+    source.write_bytes(b"download")
+    target.write_bytes(b"local")
+    with pytest.raises(FileExistsError):
+        sync_module._publish_new(source, target)
+    assert source.read_bytes() == b"download"
+    assert target.read_bytes() == b"local"
+
+
+def test_update_write_error_is_reported(client, fake, tmp_path, monkeypatch):
+    sync_course(client, 101, tmp_path)
+    target = tmp_path / "00 General" / "syllabus.pdf"
+    contents = fake.handlers["core_course_get_contents"]({})
+    contents[0]["modules"][1]["contents"][0]["timemodified"] += 60
+    fake.handlers["core_course_get_contents"] = lambda p: contents
+    fake.files["/30/mod_resource/content/1/syllabus.pdf"] = b"%PDF-new!!!"
+    replace = os.replace
+
+    def fail_update(src, dst):
+        if Path(dst) == target:
+            raise PermissionError(13, "The file is in use")
+        replace(src, dst)
+
+    monkeypatch.setattr(os, "replace", fail_update)
+    result = sync_course(client, 101, tmp_path)
+    assert [i.action for i in result.items] == ["failed", "unchanged", "unchanged"]
+    assert target.read_bytes() == b"%PDF-fake!!"
+    assert not list(tmp_path.rglob("*.part"))
+    assert not (tmp_path / LOCK).exists()

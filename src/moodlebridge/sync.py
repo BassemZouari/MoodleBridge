@@ -5,8 +5,9 @@ Rules:
 * files are laid out as ``<section>/<file>`` (or ``<section>/<activity>/...``
   for folders and multi-file activities) with names made safe for every OS;
 * nothing local is ever deleted;
-* a file is only replaced if MoodleBridge wrote it and it has not been changed
-  locally since; local edits and pre-existing files are always kept;
+* existing managed files are checked before and after downloads; new files
+  are published without replacement; concurrent sync runs are excluded;
+* do not edit the destination during sync: external editors do not honor our lock;
 * downloads go to a temporary file first and are moved into place atomically;
 * a manifest (``.moodlebridge-sync.json``) records what was downloaded.
 """
@@ -18,7 +19,8 @@ import json
 import os
 import tempfile
 import unicodedata
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
+from contextlib import contextmanager, nullcontext
 from dataclasses import dataclass, field
 from pathlib import Path, PurePosixPath
 from typing import Any
@@ -28,7 +30,8 @@ from .errors import MoodleBridgeError, SyncError
 from .models import CourseFile, Record, Section
 
 MANIFEST = ".moodlebridge-sync.json"
-MANIFEST_VERSION = 1
+MANIFEST_VERSION = 2
+LOCK = ".moodlebridge-sync.lock"
 _FORBIDDEN = set('<>:"/\\|?*')
 _RESERVED = {"CON", "PRN", "AUX", "NUL"} | {f"{p}{i}" for p in ("COM", "LPT") for i in range(1, 10)}
 MAX_NAME = 120
@@ -123,44 +126,71 @@ def _hash(path: Path) -> str:
 
 
 class _Manifest:
-    def __init__(self, root: Path, site: str, course_id: int) -> None:
+    def __init__(self, root: Path, site: str, course_id: int, user_id: int) -> None:
         self.path = root / MANIFEST
         self.site = site
         self.course_id = course_id
+        self.user_id = user_id
         self.files: dict[str, dict[str, Any]] = {}
-        if self.path.exists():
+        if self.path.is_symlink() or self.path.is_junction():
+            raise SyncError("unsafe_path", "Refusing a linked sync manifest.")
+        self.exists = self.path.exists()
+        if self.exists:
             try:
                 data = json.loads(self.path.read_text("utf-8"))
             except (OSError, ValueError):
                 raise SyncError(
                     "manifest_unreadable", f"{self.path} is damaged; move it away to start over."
                 ) from None
+            if isinstance(data, dict) and data.get("version") == 1:
+                raise SyncError(
+                    "manifest_legacy",
+                    "Legacy sync manifest has no account ownership. Use a new destination, "
+                    "or archive the old manifest explicitly; existing files will then be kept.",
+                )
             if not isinstance(data, dict) or data.get("version") != MANIFEST_VERSION:
                 raise SyncError("manifest_version", f"{self.path} has an unsupported format.")
-            if data.get("site") != site or data.get("course_id") != course_id:
+            if (
+                data.get("site") != site
+                or data.get("course_id") != course_id
+                or type(data.get("user_id")) is not int
+                or data["user_id"] != user_id
+            ):
                 raise SyncError(
                     "destination_in_use",
-                    f"{root} already holds files of another course or site. "
-                    "Choose a separate folder per course.",
+                    f"{root} already holds files of another course, site or account. "
+                    "Choose a separate folder per course and account.",
                 )
             files = data.get("files")
-            self.files = files if isinstance(files, dict) else {}
+            if not isinstance(files, dict) or any(
+                not isinstance(entry, dict) for entry in files.values()
+            ):
+                raise SyncError("manifest_unreadable", "Invalid sync manifest file records.")
+            self.files = files
 
     def save(self) -> None:
         payload = {
             "version": MANIFEST_VERSION,
             "site": self.site,
             "course_id": self.course_id,
+            "user_id": self.user_id,
             "files": dict(sorted(self.files.items())),
         }
         fd, tmp = tempfile.mkstemp(prefix=".manifest-", dir=self.path.parent)
         try:
             with os.fdopen(fd, "w", encoding="utf-8") as handle:
                 json.dump(payload, handle, indent=1)
-            os.replace(tmp, self.path)
-        except BaseException:
+                handle.flush()
+                os.fsync(handle.fileno())
+            if self.exists:
+                if self.path.is_symlink() or self.path.is_junction():
+                    raise SyncError("unsafe_path", "Refusing a linked sync manifest.")
+                os.replace(tmp, self.path)
+            else:
+                _publish_new(Path(tmp), self.path)
+                self.exists = True
+        finally:
             Path(tmp).unlink(missing_ok=True)
-            raise
 
 
 def _stat_matches(path: Path, entry: dict[str, Any]) -> bool:
@@ -175,10 +205,45 @@ def _content_matches(path: Path, entry: dict[str, Any]) -> bool:
 
 
 def _contained(root: Path, relative: str) -> Path:
-    target = (root / relative).resolve()
-    if not target.is_relative_to(root):
+    target = root / relative
+    if not target.resolve().is_relative_to(root):
         raise SyncError("unsafe_path", f"Refusing to write outside {root}.")
+    for component in (target, *target.parents):
+        if component == root:
+            break
+        if component.is_symlink() or component.is_junction():
+            raise SyncError("unsafe_path", "Refusing linked sync paths.")
     return target
+
+
+def _publish_new(temp: Path, target: Path) -> None:
+    """Atomically publish without replacing an existing directory entry."""
+    if os.name == "nt":
+        os.rename(temp, target)
+    else:
+        os.link(temp, target)
+
+
+@contextmanager
+def _destination_lock(root: Path) -> Iterator[None]:
+    path = root / LOCK
+    try:
+        fd = os.open(path, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600)
+    except FileExistsError:
+        raise SyncError(
+            "sync_busy",
+            "Destination is locked by another sync (or an interrupted run). "
+            "Remove the lock only after confirming no sync is active.",
+        ) from None
+    try:
+        os.close(fd)
+        yield
+    finally:
+        path.unlink()
+
+
+class _LocalConflict(SyncError):
+    """The target changed while a download was in flight."""
 
 
 def sync_course(
@@ -190,13 +255,29 @@ def sync_course(
     max_file_bytes: int = MAX_FILE_BYTES,
     progress: Callable[[SyncItem], None] | None = None,
 ) -> SyncReport:
-    sections = client.course_contents(course_id)
     root = destination.expanduser().resolve()
     if root.exists() and not root.is_dir():
         raise SyncError("not_a_directory", f"{root} is not a directory.")
     if not dry_run:
         root.mkdir(parents=True, exist_ok=True)
-    manifest = _Manifest(root, client.base.value, course_id)
+    with nullcontext() if dry_run else _destination_lock(root):
+        return _sync_locked(client, course_id, root, dry_run, max_file_bytes, progress)
+
+
+def _sync_locked(
+    client: MoodleClient,
+    course_id: int,
+    root: Path,
+    dry_run: bool,
+    max_file_bytes: int,
+    progress: Callable[[SyncItem], None] | None,
+) -> SyncReport:
+    user_id = client.info().user_id
+    manifest = _Manifest(root, client.base.value, course_id, user_id)
+    sections = client.course_contents(course_id)
+    # Bind ownership before any downloads, including if the process is interrupted.
+    if not dry_run and not manifest.exists:
+        manifest.save()
     report = SyncReport(course_id=course_id, destination=str(root), dry_run=dry_run)
 
     def record(item: SyncItem) -> None:
@@ -218,7 +299,7 @@ def sync_course(
                 "modified": f.modified.isoformat() if f.modified else None,
             }
             if target.exists():
-                if entry is None:
+                if not target.is_file() or entry is None:
                     record(
                         SyncItem(
                             planned.path, "kept", f.size, "file existed before; not overwritten"
@@ -247,14 +328,23 @@ def sync_course(
                 record(SyncItem(planned.path, action, f.size, "dry run"))
                 continue
             try:
-                digest, size = _download(client, f, target, max_file_bytes)
+                digest, size, stat = _download(
+                    client,
+                    f,
+                    root,
+                    planned.path,
+                    max_file_bytes,
+                    entry if action == "updated" else None,
+                )
+            except _LocalConflict as exc:
+                record(SyncItem(planned.path, "kept", f.size, exc.message))
+                continue
             except MoodleBridgeError as exc:
                 record(SyncItem(planned.path, "failed", f.size, exc.message))
                 continue
             except OSError as exc:  # e.g. the file is open in another program
                 record(SyncItem(planned.path, "failed", f.size, exc.strerror or str(exc)))
                 continue
-            stat = target.stat()
             manifest.files[planned.path] = {
                 **remote,
                 "sha256": digest,
@@ -268,7 +358,15 @@ def sync_course(
     return report
 
 
-def _download(client: MoodleClient, f: CourseFile, target: Path, max_bytes: int) -> tuple[str, int]:
+def _download(
+    client: MoodleClient,
+    f: CourseFile,
+    root: Path,
+    relative: str,
+    max_bytes: int,
+    previous: dict[str, Any] | None,
+) -> tuple[str, int, os.stat_result]:
+    target = _contained(root, relative)
     target.parent.mkdir(parents=True, exist_ok=True)
     fd, tmp = tempfile.mkstemp(prefix=".download-", suffix=".part", dir=target.parent)
     try:
@@ -280,8 +378,25 @@ def _download(client: MoodleClient, f: CourseFile, target: Path, max_bytes: int)
             digest = hashlib.sha256()
             for chunk in iter(lambda: handle.read(1 << 20), b""):
                 digest.update(chunk)
-        os.replace(tmp, target)
-    except BaseException:
+            stat = os.fstat(handle.fileno())
+        target = _contained(root, relative)
+        if previous is None:
+            try:
+                _publish_new(Path(tmp), target)
+            except FileExistsError:
+                raise _LocalConflict(
+                    "local_conflict", "File appeared during download; kept."
+                ) from None
+        else:
+            try:
+                unchanged = _content_matches(target, previous)
+            except (FileNotFoundError, IsADirectoryError):
+                unchanged = False
+            if not unchanged:
+                raise _LocalConflict("local_conflict", "File changed during download; kept.")
+            # This closes the download-sized race, not the remaining check/replace
+            # window against non-cooperating external editors.
+            os.replace(tmp, target)
+    finally:
         Path(tmp).unlink(missing_ok=True)
-        raise
-    return digest.hexdigest(), size
+    return digest.hexdigest(), size, stat

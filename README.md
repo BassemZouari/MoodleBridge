@@ -148,7 +148,7 @@ VS Code and other clients.
 | Token leakage | Sends tokens in POST bodies, redacts them from logs and errors, and never returns them to the AI model. |
 | File URLs | Downloads only files from the configured site. Any other URL is refused before a request is made. |
 | Prompt injection | The server instructions mark course content as untrusted data, and no tool can change anything. |
-| Your files | Sync writes atomically, never deletes, never overwrites local changes, and keeps each course in its own folder. |
+| Your files | Sync uses account-bound manifests, no-overwrite creation and rechecks managed files before updates. Avoid editing the destination during sync. |
 
 The full [security model](docs/security.md) has the details.
 [SECURITY.md](SECURITY.md) explains how to report a vulnerability.
