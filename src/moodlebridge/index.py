@@ -396,3 +396,57 @@ def remove_index_source(
         db.execute("DELETE FROM sources WHERE id = ?", (row[10],))
         count = db.execute("SELECT count(*) FROM sources").fetchone()[0]
     return IndexRemoval(scope, source_id, entry.retrieved_at, snapshot_token, count)
+
+
+def read_index_source(
+    client: MoodleClient, path: Path, scope: IndexScope, source_id: str, *, snapshot_token: str
+) -> KnowledgeSource:
+    """Resolve one selected local snapshot to a fresh Moodle read; never return cached text."""
+    if not isinstance(source_id, str) or not re.fullmatch(r"[0-9a-f]{64}", source_id):
+        raise MoodleBridgeError("invalid_index_source", "Use an exact 64-character source ID.")
+    if not isinstance(snapshot_token, str) or not re.fullmatch(r"[0-9a-f]{64}", snapshot_token):
+        raise MoodleBridgeError(
+            "invalid_index_snapshot", "Use the exact snapshot token from listing."
+        )
+    if client.base.value != scope.site or client.site.user_id != scope.user_id:
+        raise MoodleBridgeError("index_scope_mismatch", "Configured account or site has changed.")
+    with _connect(path, scope, write=False) as db:
+        row = db.execute(
+            """
+            SELECT s.source_id, s.module_id, s.kind, s.selector, documents.title,
+                   s.activity_url, s.modified, s.retrieved_at, s.text_sha256, s.text_capped
+            FROM sources AS s LEFT JOIN documents ON documents.rowid = s.id
+            WHERE s.source_id = ?
+        """,
+            (source_id,),
+        ).fetchone()
+        if row is None:
+            raise MoodleBridgeError("index_source_not_found", "Source not found in this index.")
+        entry = _index_entry(row)
+        if entry.snapshot_token != snapshot_token:
+            raise MoodleBridgeError(
+                "index_snapshot_changed", "Snapshot changed; list the index again."
+            )
+    if client.info().user_id != scope.user_id:
+        raise MoodleBridgeError("index_scope_mismatch", "Authenticated account has changed.")
+    chapter: int | None = None
+    file: str | None = None
+    if entry.kind in ("page", "book_chapter"):
+        if not isinstance(entry.selector, str) or not re.fullmatch(
+            r"[1-9][0-9]{0,18}", entry.selector
+        ):
+            raise MoodleBridgeError("invalid_index", "Invalid stored activity selector.")
+        if entry.kind == "book_chapter":
+            chapter = int(entry.selector)
+    elif entry.kind == "file":
+        if not isinstance(entry.selector, str):
+            raise MoodleBridgeError("invalid_index", "Invalid stored file selector.")
+        file = entry.selector
+    else:
+        raise MoodleBridgeError("invalid_index", "Unsupported stored activity kind.")
+    source = read_activity(client, scope.course_id, entry.module_id, chapter_id=chapter, file=file)
+    if source.source_id != source_id:
+        raise MoodleBridgeError(
+            "index_source_changed", "Current activity identity differs from selection."
+        )
+    return source

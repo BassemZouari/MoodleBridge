@@ -195,7 +195,7 @@ the directory private, do not edit the database or use it from an untrusted
 directory, and do not share it. Deleting a database and its SQLite sidecars
 after all users close it removes the local index, but is not secure erasure
 of backups or storage remnants. A failed initialization may leave an empty
-file; preserve it and choose a new destination. No MCP cache search is exposed.
+file; preserve it and choose a new destination. No MCP cache search is exposed. Optional live retrieval by exact selection is documented in [MCP](mcp.md).
 
 Use `index-list` to inspect the latest stored source metadata without
 retrieving document bodies or contacting Moodle. Results are ordered by source

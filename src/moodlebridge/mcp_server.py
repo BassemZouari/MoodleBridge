@@ -30,6 +30,7 @@ from .client import MoodleClient
 from .credentials import KeyringStore, TokenStore
 from .documents import extract_text, kind_of
 from .errors import AuthenticationError, MoodleBridgeError
+from .index import IndexScope, list_index, read_index_source
 from .knowledge import read_activity
 
 INSTRUCTIONS = """\
@@ -107,10 +108,63 @@ class Sessions:
 
 
 def build_server(
-    *, site: str | None = None, config_path: Path | None = None, store: TokenStore | None = None
+    *,
+    site: str | None = None,
+    config_path: Path | None = None,
+    store: TokenStore | None = None,
+    index_path: Path | None = None,
+    index_course_id: int | None = None,
 ) -> tuple[MCPServer, Sessions]:
     sessions = Sessions(site=site, config_path=config_path, store=store or KeyringStore())
     mcp = MCPServer("moodlebridge", instructions=INSTRUCTIONS, version=__version__)
+    if index_path is not None or index_course_id is not None:
+        if site is None or index_path is None or index_course_id is None:
+            raise MoodleBridgeError(
+                "index_opt_in_required",
+                "Index retrieval requires --site, --index and --index-course.",
+            )
+        configured = config_module.load(config_path).site(site)
+        if configured.user_id is None:
+            raise MoodleBridgeError(
+                "index_identity_required", "A configured account ID is required."
+            )
+        scope = IndexScope(configured.url.value, configured.user_id, index_course_id)
+        pinned_path = index_path.expanduser().absolute()
+        list_index(pinned_path, scope, limit=1)
+        pinned_alias = configured.alias
+
+        @mcp.tool(annotations=READ_ONLY)
+        def moodle_index_source(
+            source_id: Annotated[
+                str,
+                Field(
+                    pattern=r"^[0-9a-f]{64}$", description="Exact source ID from local index-list."
+                ),
+            ],
+            snapshot_token: Annotated[
+                str,
+                Field(
+                    pattern=r"^[0-9a-f]{64}$",
+                    description="Exact snapshot token from local index-list.",
+                ),
+            ],
+        ) -> dict[str, Any]:
+            """Read the current Moodle source selected from the owner-enabled local index.
+
+            Use only an exact selection supplied by the user. Cached text is never
+            returned. Fresh authentication and current visibility are required.
+            The live text may differ from the selected historical snapshot.
+            """
+            try:
+                # A new client verifies the current configured credential on every call.
+                with open_client(pinned_alias, config_path=config_path, store=sessions.store) as c:
+                    return dict(
+                        read_index_source(
+                            c, pinned_path, scope, source_id, snapshot_token=snapshot_token
+                        ).to_dict()
+                    )
+            except MoodleBridgeError as exc:
+                raise ToolError(f"{exc.code}: {exc.message}") from None
 
     def call(site_name: str | None, action: Callable[[MoodleClient], Any]) -> Any:
         try:
@@ -415,9 +469,20 @@ def build_server(
 
 
 def serve(
-    *, site: str | None = None, config_path: Path | None = None, store: TokenStore | None = None
+    *,
+    site: str | None = None,
+    config_path: Path | None = None,
+    store: TokenStore | None = None,
+    index_path: Path | None = None,
+    index_course_id: int | None = None,
 ) -> None:
-    server, sessions = build_server(site=site, config_path=config_path, store=store)
+    server, sessions = build_server(
+        site=site,
+        config_path=config_path,
+        store=store,
+        index_path=index_path,
+        index_course_id=index_course_id,
+    )
     try:
         server.run()
     finally:
