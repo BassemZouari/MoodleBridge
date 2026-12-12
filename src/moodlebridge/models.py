@@ -265,3 +265,36 @@ class BookChapterText(Record):
     course_id: int
     chapter: BookChapter
     text: str
+
+
+@dataclass(frozen=True)
+class Glossary(Record):
+    id: int
+    module_id: int
+    course_id: int
+    name: str
+    description: str
+    show_all: bool
+    show_alphabet: bool
+    show_special: bool
+
+
+@dataclass(frozen=True)
+class GlossaryEntry(Record):
+    id: int
+    concept: str
+    definition: str
+    approved: bool
+    modified: datetime | None
+
+
+@dataclass(frozen=True)
+class GlossaryEntries(Record):
+    glossary_id: int
+    course_id: int
+    letter: str
+    page: int
+    total: int
+    next_page: int | None
+    truncated: bool
+    entries: tuple[GlossaryEntry, ...]

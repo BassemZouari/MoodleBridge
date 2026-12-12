@@ -5,8 +5,8 @@ under consideration. Issues and discussion are welcome before any work starts.
 
 ## Next
 
-- **More activity types.** Lessons and glossaries, using their read-only
-  web service functions.
+- **More activity types.** Lessons, using read-only web service functions
+  without starting or changing attempts.
 - **Packaging.** Publish to PyPI with trusted publishing.
 
 ## Later

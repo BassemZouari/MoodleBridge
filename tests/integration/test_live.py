@@ -193,6 +193,21 @@ def test_books(lab: dict[str, Any], live: MoodleClient) -> None:
     assert "Sequence numbers." in result.text
 
 
+def test_glossaries(lab: dict[str, Any], live: MoodleClient) -> None:
+    assert live.info().user_id == lab["user_id"]
+    assert live.info().username == lab["username"] == "student1"
+    course_id = lab["courses"]["net"]
+    (glossary,) = live.glossaries(course_id)
+    assert glossary.id == lab["glossary"]
+    assert glossary.name == "Networking terms"
+    page = live.glossary_entries(course_id, glossary.id)
+    assert [e.concept for e in page.entries] == ["Buffer", "Packet"]
+    assert page.entries[0].approved is False
+    assert page.entries[1].approved is True
+    assert "Unit of network data." in page.entries[1].definition
+    assert page.total == 2
+
+
 def test_notifications(lab: dict[str, Any], live: MoodleClient) -> None:
     notifications = live.notifications()
     assert notifications.unread >= 1
@@ -219,6 +234,10 @@ def test_cli(
     assert b"SUMMARY:Quiz 1" not in calendar
     assert calendar.endswith(b"END:VCALENDAR\r\n")
     assert "- CLRS" in run("pages", "ALG")[0]["text"]
+    glossary = run("glossaries", "NET")[0]
+    assert glossary["id"] == lab["glossary"]
+    entries = run("glossaries", "NET", "--glossary", str(lab["glossary"]))
+    assert [e["concept"] for e in entries["entries"]] == ["Buffer", "Packet"]
     books = run("books", "NET")
     assert books[0]["module_id"] == lab["book_module"]
     assert (

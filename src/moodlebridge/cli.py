@@ -610,6 +610,39 @@ def cmd_books(ctx: Context) -> None:
     ctx.out.emit(books, human)
 
 
+def cmd_glossaries(ctx: Context) -> None:
+    course_id = ctx.course()
+    client = ctx.client()
+    if ctx.args.glossary is None:
+        if ctx.args.page != 0 or ctx.args.letter != "ALL":
+            raise MoodleBridgeError("invalid_argument", "--page and --letter require --glossary.")
+        items = client.glossaries(course_id)
+        ctx.out.emit(
+            items,
+            lambda: table(
+                [(g.id, g.module_id, g.name) for g in items], ["GLOSSARY ID", "MODULE ID", "NAME"]
+            ),
+        )
+        return
+    result = client.glossary_entries(
+        course_id, ctx.args.glossary, letter=ctx.args.letter, page=ctx.args.page
+    )
+
+    def human() -> None:
+        print(f"Page {result.page} (zero-based), {result.total} matching entries")
+        for entry in result.entries:
+            block(
+                entry.concept + ("" if entry.approved else " (own, awaiting approval)"),
+                entry.definition,
+            )
+        if result.next_page is not None:
+            print(f"Next page: {result.next_page}")
+        if result.truncated:
+            print("Incomplete results: page limit or count changed; refine the letter filter.")
+
+    ctx.out.emit(result, human)
+
+
 def cmd_notifications(ctx: Context) -> None:
     result = ctx.client().notifications(limit=ctx.args.limit)
 
@@ -806,6 +839,11 @@ def build_parser() -> argparse.ArgumentParser:
     course_arg(p)
     p.add_argument("--module", type=int, help="book module ID")
     p.add_argument("--chapter", type=int, help="chapter ID; requires --module")
+    p = add("glossaries", cmd_glossaries, "list course glossaries or browse their entries")
+    course_arg(p)
+    p.add_argument("--glossary", type=int, help="glossary ID from the listing")
+    p.add_argument("--letter", default="ALL", help="ALL, SPECIAL or A-Z (if enabled)")
+    p.add_argument("--page", type=int, default=0, help="zero-based entry page")
     p = add("notifications", cmd_notifications, "recent notifications")
     p.add_argument("--limit", type=int, default=20)
     p = add("read", cmd_read, "print the text of a course file (PDF, HTML or text)")

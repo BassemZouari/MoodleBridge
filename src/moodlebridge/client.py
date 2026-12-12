@@ -32,6 +32,9 @@ from .models import (
     Deadline,
     Discussion,
     Forum,
+    Glossary,
+    GlossaryEntries,
+    GlossaryEntry,
     GradeItem,
     Module,
     Notification,
@@ -67,6 +70,8 @@ FUNCTIONS: frozenset[str] = frozenset(
         "mod_forum_get_forum_discussions",
         "mod_forum_get_discussion_posts",
         "mod_page_get_pages_by_courses",
+        "mod_glossary_get_glossaries_by_courses",
+        "mod_glossary_get_entries_by_letter",
         "message_popup_get_popup_notifications",
     }
 )
@@ -76,6 +81,11 @@ FEATURES: Mapping[str, tuple[str, ...]] = {
     "courses": ("core_enrol_get_users_courses",),
     "course contents and files": ("core_course_get_contents",),
     "books": ("core_course_get_contents",),
+    "glossary listing": ("mod_glossary_get_glossaries_by_courses",),
+    "glossary entries": (
+        "mod_glossary_get_glossaries_by_courses",
+        "mod_glossary_get_entries_by_letter",
+    ),
     "course search": ("core_course_search_courses",),
     "deadlines (timeline)": ("core_calendar_get_action_events_by_timesort",),
     "assignments": ("mod_assign_get_assignments", "mod_assign_get_submission_status"),
@@ -92,6 +102,8 @@ FEATURES: Mapping[str, tuple[str, ...]] = {
 
 MAX_FILE_BYTES = 512 * 1024 * 1024
 MAX_DEADLINE_DAYS = 366
+_GLOSSARY_PAGE_SIZE = 20
+_MAX_GLOSSARY_PAGE = 500
 _TIMELINE_PAGE = 50
 _TIMELINE_PAGES = 8
 _SORT_LAST_POST_DESC = 1  # mod_forum discussion_list::SORTORDER_LASTPOST_DESC
@@ -781,6 +793,127 @@ class MoodleClient:
                     html_to_text(data.decode("utf-8", errors="replace"), limit=100_000),
                 )
         raise MoodleBridgeError("not_found", "No visible chapter with that ID in this book.")
+
+    # ------------------------------------------------------------ glossaries
+
+    def glossaries(self, course_id: int) -> list[Glossary]:
+        _positive_id(course_id, "course_id")
+        data = _obj(
+            self._call("mod_glossary_get_glossaries_by_courses", {"courseids": [course_id]}),
+            "glossaries",
+        )
+        result = []
+        for raw in _arr(data.get("glossaries"), "glossaries"):
+            g = _obj(raw, "glossary")
+            if g.get("course") != course_id:
+                continue
+            flags = [g.get(k) for k in ("showall", "showalphabet", "showspecial")]
+            if any(type(f) not in (int, bool) or f not in (0, 1) for f in flags):
+                raise ProtocolError("unexpected_response", "Invalid glossary browsing flags.")
+            result.append(
+                Glossary(
+                    id=_id(g.get("id"), "glossary"),
+                    module_id=_id(g.get("coursemodule"), "glossary"),
+                    course_id=course_id,
+                    name=plain(g.get("name")),
+                    description=html_to_text(g.get("intro"), limit=20000),
+                    show_all=bool(flags[0]),
+                    show_alphabet=bool(flags[1]),
+                    show_special=bool(flags[2]),
+                )
+            )
+        return result
+
+    def glossary_entries(
+        self, course_id: int, glossary_id: int, *, letter: str = "ALL", page: int = 0
+    ) -> GlossaryEntries:
+        """Read one bounded page of entries using Moodle's permission-checked API."""
+        _positive_id(course_id, "course_id")
+        _positive_id(glossary_id, "glossary_id")
+        if not isinstance(letter, str):
+            raise ProtocolError("invalid_argument", "letter must be ALL, SPECIAL or A-Z.")
+        letter = letter.upper()
+        if letter not in ("ALL", "SPECIAL") and not (len(letter) == 1 and "A" <= letter <= "Z"):
+            raise ProtocolError("invalid_argument", "letter must be ALL, SPECIAL or A-Z.")
+        if type(page) is not int or not 0 <= page <= _MAX_GLOSSARY_PAGE:
+            raise ProtocolError("invalid_argument", "page must be 0-500.")
+        matches = [g for g in self.glossaries(course_id) if g.id == glossary_id]
+        if len(matches) != 1:
+            raise MoodleBridgeError("not_found", "No unique glossary with that ID in this course.")
+        glossary = matches[0]
+        if not (
+            glossary.show_all
+            if letter == "ALL"
+            else glossary.show_special
+            if letter == "SPECIAL"
+            else glossary.show_alphabet
+        ):
+            raise NotSupported("browse_mode_disabled", "This glossary disables that browsing mode.")
+        data = _obj(
+            self._call(
+                "mod_glossary_get_entries_by_letter",
+                {
+                    "id": glossary_id,
+                    "letter": letter,
+                    "from": page * _GLOSSARY_PAGE_SIZE,
+                    "limit": _GLOSSARY_PAGE_SIZE,
+                    "options": {"includenotapproved": False},
+                },
+            ),
+            "glossary entries",
+        )
+        raw_entries = data.get("entries")
+        if not isinstance(raw_entries, list):
+            raise ProtocolError("unexpected_response", "Missing or invalid glossary entries.")
+        count = data.get("count")
+        if (
+            type(count) is not int
+            or count < len(raw_entries)
+            or len(raw_entries) > _GLOSSARY_PAGE_SIZE
+        ):
+            raise ProtocolError("unexpected_response", "Invalid glossary entry count.")
+        result = []
+        seen: set[int] = set()
+        for raw in raw_entries:
+            e = _obj(raw, "glossary entry")
+            entry_id = _id(e.get("id"), "glossary entry")
+            approved = e.get("approved")
+            if (
+                entry_id in seen
+                or glossary_id not in (e.get("glossaryid"), e.get("sourceglossaryid"))
+                or type(approved) not in (bool, int)
+                or approved not in (0, 1)
+                or (not approved and e.get("userid") != self.info().user_id)
+            ):
+                raise ProtocolError(
+                    "unexpected_response", "Invalid glossary entry scope or approval."
+                )
+            seen.add(entry_id)
+            result.append(
+                GlossaryEntry(
+                    id=entry_id,
+                    concept=plain(e.get("concept")),
+                    definition=html_to_text(e.get("definition"), limit=20000),
+                    approved=bool(approved),
+                    modified=from_timestamp(e.get("timemodified")),
+                )
+            )
+        more = page * _GLOSSARY_PAGE_SIZE + len(result) < count
+        next_page = (
+            page + 1
+            if more and page < _MAX_GLOSSARY_PAGE and len(result) == _GLOSSARY_PAGE_SIZE
+            else None
+        )
+        return GlossaryEntries(
+            glossary_id,
+            course_id,
+            letter,
+            page,
+            count,
+            next_page,
+            more and next_page is None,
+            tuple(result),
+        )
 
     # ------------------------------------------------------------ notifications
 

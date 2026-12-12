@@ -8,7 +8,7 @@ client.
 flowchart LR
     subgraph Front ends
         CLI[cli.py<br/>argparse commands]
-        MCP[mcp_server.py<br/>18 read-only tools]
+        MCP[mcp_server.py<br/>19 read-only tools]
     end
     subgraph Core
         APP[app.py<br/>site + token → client]
