@@ -189,22 +189,11 @@ def verify_release(tag: str, dist: Path) -> dict[str, str]:
             commit,
             "--deny-self-hosted-runners",
         )
-    paths = command("git", "ls-tree", "-r", "--name-only", commit).decode().splitlines()
-    tracked = {
-        p: command("git", "show", f"{commit}:{p}")
-        for p in paths
-        if p.startswith(("src/", "tests/", "docs/"))
-        or p
-        in {
-            "README.md",
-            "CHANGELOG.md",
-            "LICENSE",
-            "SECURITY.md",
-            "pyproject.toml",
-            "uv.lock",
-            "integration/pypi_release.py",
-        }
-    }
+    # Hatchling may include tracked files outside explicit include patterns,
+    # such as .gitignore. Compare every archived file to the actual tagged
+    # tree rather than maintaining a second packaging allowlist.
+    paths = command("git", "ls-tree", "-r", "-z", "--name-only", commit).decode().split("\0")
+    tracked = {p: command("git", "show", f"{commit}:{p}") for p in paths if p}
     hashes = verify_archives(dist, version, assets, tracked)
     wheel, sdist = names_for(version)
     return {
