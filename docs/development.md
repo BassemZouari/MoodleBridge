@@ -75,6 +75,18 @@ It does not qualify reading submissions or grades, or writing grades.
 Do not run the probe against an institutional site. It is intentionally
 run after existing integration tests because it seeds additional courses.
 
+After the CLI roster probe, the matrix also installs a **test-only**
+local plugin into the disposable site and exercises the real REST
+service over the lab TLS proxy. The service defaults to disabled and
+has a dedicated, explicitly granted capability and restricted users.
+The zero-argument function uses one expiring server-owned scope, not
+caller-chosen identifiers. The driver creates only synthetic short-lived
+tokens, does not print them, and disables the fixture services and
+removes their tokens after testing. The existing lab cleanup removes
+the site. This is not a distributable production plugin or a grant of
+institutional authorization. The selected academic tables are checked
+around each request; authentication, logging and session records may change.
+
 The site listens on `https://localhost:8443` only. The lab streams the
 Moodle checkout into a Docker volume with `git archive`, so the checkout itself
 is never modified. All images are pinned by digest.

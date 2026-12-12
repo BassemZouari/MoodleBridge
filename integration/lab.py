@@ -137,6 +137,40 @@ def teacher_roster_probe() -> None:
     script = (HERE / "teacher_roster_probe.php").read_bytes()
     target = "/tmp/moodlebridge-teacher-roster-probe.php"
     compose("exec", "-T", "moodle", "sh", "-c", f"cat > {target}", input=script)
+    helper = (HERE / "local_mbteacherlab" / "locallib.php").read_bytes()
+    compose(
+        "exec",
+        "-T",
+        "moodle",
+        "sh",
+        "-c",
+        "cat > /tmp/mbteacherlab-roster-contract.php",
+        input=helper,
+    )
+    print(php(target, "--synthetic-lab").decode().strip())
+
+
+def teacher_rest_probe() -> None:
+    """Install and qualify the test-only service in the already-seeded lab."""
+    if not (STATE / "lab.json").is_file() or not (STATE / "ca.pem").is_file():
+        raise SystemExit("Create a disposable integration lab first.")
+    target = "/tmp/mbteacherlab-rest-probe.php"
+    script = (HERE / "teacher_rest_probe.php").read_bytes()
+    compose("exec", "-T", "moodle", "sh", "-c", f"cat > {target}", input=script)
+    php("-l", target)
+    root = php(target, "--check-site").decode().strip()
+    if root not in ("/var/www/html", "/var/www/html/public"):
+        raise SystemExit("Unexpected synthetic lab directory.")
+    compose("cp", str(HERE / "local_mbteacherlab"), f"moodle:{root}/local/mbteacherlab")
+    compose("cp", str(STATE / "ca.pem"), "moodle:/tmp/mbteacherlab-ca.pem")
+    # The copied public CA may retain the source file's restrictive mode.
+    # Only this certificate (not the CA private key) needs to be readable.
+    compose("exec", "-T", "moodle", "chmod", "0644", "/tmp/mbteacherlab-ca.pem")
+    compose("exec", "-T", "-u", "www-data", "moodle", "test", "-r", "/tmp/mbteacherlab-ca.pem")
+    for path in sorted((HERE / "local_mbteacherlab").rglob("*.php")):
+        relative = path.relative_to(HERE / "local_mbteacherlab").as_posix()
+        php("-l", f"{root}/local/mbteacherlab/{relative}")
+    php("/var/www/html/admin/cli/upgrade.php", "--non-interactive")
     print(php(target, "--synthetic-lab").decode().strip())
 
 
@@ -155,12 +189,15 @@ def main() -> None:
     start = commands.add_parser("up", help="install and seed a fresh Moodle site")
     start.add_argument("checkout", type=Path, help="a git checkout of Moodle (4.5 or later)")
     commands.add_parser("teacher-roster-probe", help="test a synthetic teacher aggregate contract")
+    commands.add_parser("teacher-rest-probe", help="qualify the synthetic-only REST service")
     commands.add_parser("down", help="remove the lab's containers and volumes")
     args = parser.parse_args()
     if args.command == "up":
         up(args.checkout.resolve())
     elif args.command == "teacher-roster-probe":
         teacher_roster_probe()
+    elif args.command == "teacher-rest-probe":
+        teacher_rest_probe()
     else:
         down()
 

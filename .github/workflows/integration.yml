@@ -45,6 +45,8 @@ jobs:
           MOODLEBRIDGE_IT_LAB: .integration/lab.json
       - name: Probe synthetic teacher roster aggregate
         run: uv run python integration/lab.py teacher-roster-probe
+      - name: Probe synthetic teacher REST authorization
+        run: uv run python integration/lab.py teacher-rest-probe
       - name: Show container logs
         if: failure()
         run: docker compose -f integration/compose.yaml logs --tail 200
