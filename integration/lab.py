@@ -157,6 +157,7 @@ def teacher_rest_probe() -> None:
     target = "/tmp/mbteacherlab-rest-probe.php"
     script = (HERE / "teacher_rest_probe.php").read_bytes()
     compose("exec", "-T", "moodle", "sh", "-c", f"cat > {target}", input=script)
+    php("-l", target)
     root = php(target, "--check-site").decode().strip()
     if root not in ("/var/www/html", "/var/www/html/public"):
         raise SystemExit("Unexpected synthetic lab directory.")

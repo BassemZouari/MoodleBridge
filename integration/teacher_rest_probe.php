@@ -9,6 +9,25 @@ require('/var/www/html/config.php');
 require_once($CFG->dirroot . '/group/lib.php');
 require_once($CFG->dirroot . '/webservice/lib.php');
 
+// Do not dump exceptions, request bodies, or stack arguments: tokens exist
+// only in this synthetic process and the HTTPS request. Stage labels are fixed.
+$mbstage = 'site guard';
+set_exception_handler(static function (Throwable $e): void {
+    global $mbstage;
+    $code = $e instanceof moodle_exception ? (string)$e->errorcode : '';
+    if (!preg_match('/^[a-zA-Z0-9_]{0,80}$/D', $code)) {
+        $code = '';
+    }
+    fwrite(STDERR, 'REST fixture failure: ' . $mbstage . '; ' . get_class($e)
+        . '; code=' . $code . '; at ' . basename($e->getFile()) . ':' . $e->getLine() . PHP_EOL);
+    foreach (array_slice($e->getTrace(), 0, 3) as $frame) {
+        if (isset($frame['file'], $frame['line'])) {
+            fwrite(STDERR, '  at ' . basename($frame['file']) . ':' . (int)$frame['line'] . PHP_EOL);
+        }
+    }
+    exit(1);
+});
+
 if ($CFG->wwwroot !== 'https://localhost:8443' || $CFG->dbhost !== 'db'
         || $CFG->dataroot !== '/var/www/moodledata'
         || get_site()->shortname !== 'lab' || get_site()->fullname !== 'MoodleBridge Lab'
@@ -28,6 +47,7 @@ if ($argv[1] === '--check-site') {
 require_once($CFG->dirroot . '/local/mbteacherlab/locallib.php');
 \core\session\manager::set_user(get_admin());
 
+$mbstage = 'service defaults';
 $function = 'local_mbteacherlab_roster_band';
 $capability = 'local/mbteacherlab:readroster';
 $service = $DB->get_record('external_services', ['shortname' => 'mbteacherlab'], '*', MUST_EXIST);
@@ -41,6 +61,7 @@ mb_assert(count($links) === 1 && (int)reset($links)->externalserviceid === (int)
 mb_assert(!$DB->record_exists('external_services_users', ['externalserviceid' => $service->id]),
     'Unexpected service members.');
 mb_assert(!get_config('local_mbteacherlab', 'scope'), 'Unexpected default scope.');
+$mbstage = 'restore synthetic roster';
 $group = $DB->get_record('groups', ['courseid' => $course->id, 'name' => 'A'], '*', MUST_EXIST);
 $small = $DB->get_record('groups', ['courseid' => $course->id, 'name' => 'Small'], '*', MUST_EXIST);
 $foreign = $DB->get_record('groups', ['courseid' => $course->id, 'name' => 'B'], '*', MUST_EXIST);
@@ -50,6 +71,7 @@ $manualplugin = enrol_get_plugin('manual');
 $manualplugin->update_user_enrol($manual, $teacher->id, ENROL_USER_ACTIVE);
 groups_add_member($group->id, $teacher->id);
 $role = $DB->get_record('role', ['shortname' => 'teacher'], '*', MUST_EXIST);
+$mbstage = 'module capability setup';
 $modules = [];
 foreach (['normal', 'hidden', 'blind', 'team', 'workflow', 'ungrouped'] as $name) {
     $assign = $DB->get_record('assign', ['course' => $course->id, 'name' => $name], '*', MUST_EXIST);
@@ -74,6 +96,7 @@ function mb_test_token(stdClass $service, int $actor, context $context, int $exp
 
 // Connect only to the fixture's TLS proxy, with the freshly created lab CA.
 // No redirects, external URL input, token logging, or response body in errors.
+$mbstage = 'TLS configuration';
 $proxyip = gethostbyname('proxy');
 mb_assert(filter_var($proxyip, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4) !== false, 'Lab proxy unavailable.');
 $ca = '/tmp/mbteacherlab-ca.pem';
@@ -102,7 +125,10 @@ function mb_rest(string $token, string $function, array $params = []): array {
     try {
         $ok = curl_exec($ch);
         $status = curl_getinfo($ch, CURLINFO_RESPONSE_CODE);
-        mb_assert($ok === true && $status === 200, 'REST transport failed.');
+        if ($ok !== true || $status !== 200) {
+            fwrite(STDERR, 'REST transport status=' . (int)$status . '; curl_errno=' . curl_errno($ch) . PHP_EOL);
+            throw new RuntimeException('REST transport failed.');
+        }
     } finally {
         curl_close($ch);
     }
@@ -113,7 +139,8 @@ function mb_rest(string $token, string $function, array $params = []): array {
 $passed = 0;
 function mb_check_rest(string $label, string $token, ?array $expected, array $params = [],
         string $function = 'local_mbteacherlab_roster_band'): void {
-    global $passed;
+    global $passed, $mbstage;
+    $mbstage = 'REST case ' . $label;
     $before = mb_records_digest();
     $result = mb_rest($token, $function, $params);
     if ($expected === null) {
@@ -121,21 +148,29 @@ function mb_check_rest(string $label, string $token, ?array $expected, array $pa
             && !array_key_exists('status', $result) && !array_key_exists('roster_band', $result),
             'Expected Moodle denial: ' . $label);
     } else {
-        mb_assert($result === $expected, 'Unexpected aggregate response: ' . $label);
+        if ($result !== $expected) {
+            $code = $result['errorcode'] ?? '';
+            if (is_string($code) && preg_match('/^[a-zA-Z0-9_]{1,80}$/D', $code)) {
+                fwrite(STDERR, 'REST error code=' . $code . PHP_EOL);
+            }
+            throw new RuntimeException('Unexpected aggregate response.');
+        }
     }
     mb_assert(hash_equals($before, mb_records_digest()), 'Selected academic records changed: ' . $label);
     $passed++;
-    echo 'PASS ' . $label . PHP_EOL;
+    fwrite(STDERR, 'PASS ' . $label . PHP_EOL);
 }
 $band = ['status' => 'available', 'roster_band' => '10-19'];
 $suppressed = ['status' => 'suppressed', 'roster_band' => null];
 $cleanup = [$service->id];
 try {
+    $mbstage = 'synthetic token setup';
     $system = context_system::instance();
     $token = mb_test_token($service, $teacher->id, $system, time() + 1800);
     $wrongactor = mb_test_token($service, $outsider->id, $system, time() + 1800);
     $expired = mb_test_token($service, $teacher->id, $system, time() - 60);
     $wrongcontext = mb_test_token($service, $teacher->id, context_module::instance($modules['ungrouped']), time() + 1800);
+    $mbstage = 'unrelated service and membership setup';
     $ws = new webservice();
     $secondid = $ws->add_external_service((object)[
         'name' => 'MoodleBridge synthetic unrelated service', 'shortname' => 'mbteacherlab_unrelated',
@@ -190,6 +225,7 @@ try {
     mb_check_rest('restored scope', $token, $band);
 } finally {
     // Deactivate synthetic services and remove only their disposable tokens.
+    // Preserve the last stage for sanitized failure diagnostics.
     unset_config('scope', 'local_mbteacherlab');
     foreach ($cleanup as $id) {
         $DB->set_field('external_services', 'enabled', 0, ['id' => $id]);
