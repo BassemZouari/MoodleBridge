@@ -8,6 +8,8 @@ All notable changes to MoodleBridge are documented here. The format follows
 
 ### Added
 
+- Bounded per-activity knowledge reading with source provenance and text digests.
+
 - Advisory course module update hints through CLI and MCP. The result is not
   a complete change feed; sync continues to fetch fresh metadata.
 

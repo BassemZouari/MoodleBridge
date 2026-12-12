@@ -138,6 +138,33 @@ output path and event count, not the contents (path is null for zero events).
 | `mcp` | Run the MCP server on stdio ([MCP server](mcp.md)) |
 | `mcp-config` | Print a client configuration snippet |
 
+## Knowledge sources
+
+Use the current course contents and book listings to select a module and, if
+needed, a chapter or file path. Examples (replace IDs and paths with your
+actual selections):
+
+```bash
+moodlebridge knowledge ALG --module 24 --json
+moodlebridge knowledge NET --module 80 --chapter 501 --json
+moodlebridge knowledge ALG --module 21 --file /intro.txt --json
+```
+
+One source is returned with site/course/module/selector provenance, a stable
+source ID, retrieval time, available modification time, an activity link and
+a SHA-256 digest of the returned text (not the original file). The output is
+limited to 50,000 characters; file downloads are limited to 8 MiB. Extraction
+is best-effort, not a guarantee of complete or faithful text (e.g. scanned
+PDFs, existing parser limits). `text_capped` indicates clipping by this
+reader's output cap; false does not imply complete extraction. The existing
+page API fetches page records for the course and returns only the selected
+page through this reader. No raw authenticated file URL is projected as
+metadata. Source text remains untrusted and may itself contain sensitive data
+or links; do not redistribute it without permission. The same read-only
+operation is available through `moodle_knowledge`. No cache, bulk export,
+assessment pages, lesson pages, glossary entries, forums or external link
+fetching is included in this initial reader.
+
 ## Course update hints
 
 `moodlebridge updates ALG --since 1700000000` asks Moodle for changes

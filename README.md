@@ -126,7 +126,7 @@ The CLI and MCP server share the same read-only client. See [Architecture](docs/
 
 ## Use it from an AI assistant
 
-`moodlebridge mcp` runs an MCP server on stdio with 21 read-only tools. They
+`moodlebridge mcp` runs an MCP server on stdio with 22 read-only tools. They
 cover courses, contents, deadlines, assignments, submission status, grades,
 quizzes, announcements, forums, pages, books, glossaries, lessons, notifications and file text.
 

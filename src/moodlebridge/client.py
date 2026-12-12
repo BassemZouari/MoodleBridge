@@ -325,7 +325,9 @@ class MoodleClient:
             url=url,
         )
 
-    def course_contents(self, course_id: int) -> list[Section]:
+    def course_contents(
+        self, course_id: int, *, explicit_visibility: bool = False
+    ) -> list[Section]:
         _positive_id(course_id, "course_id")
         data = self._call("core_course_get_contents", {"courseid": course_id})
         sections: list[Section] = []
@@ -356,7 +358,11 @@ class MoodleClient:
                         kind=plain(m.get("modname")),
                         name=plain(m.get("name")),
                         url=_str(m.get("url")),
-                        visible=m.get("uservisible", True) is not False,
+                        visible=(
+                            m.get("uservisible") is True
+                            if explicit_visibility
+                            else m.get("uservisible", True) is not False
+                        ),
                         description=html_to_text(m.get("description"), limit=20000),
                         dates=tuple(dates),
                         files=tuple(files),
@@ -369,7 +375,11 @@ class MoodleClient:
                     number=_opt_int(s.get("section")) or len(sections),
                     name=plain(s.get("name")),
                     summary=html_to_text(s.get("summary"), limit=20000),
-                    visible=s.get("uservisible", True) is not False,
+                    visible=(
+                        s.get("uservisible") is True
+                        if explicit_visibility
+                        else s.get("uservisible", True) is not False
+                    ),
                     modules=tuple(modules),
                 )
             )

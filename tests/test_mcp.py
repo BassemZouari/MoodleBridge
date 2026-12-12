@@ -33,6 +33,7 @@ EXPECTED_TOOLS = {
     "moodle_lessons",
     "moodle_notifications",
     "moodle_file_text",
+    "moodle_knowledge",
 }
 
 
