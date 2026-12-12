@@ -24,7 +24,7 @@ from .config import Config, Site, check_alias
 from .credentials import KeyringStore, TokenStore, check_token, env_var
 from .documents import extract_text
 from .errors import ConfigError, MoodleBridgeError
-from .index import IndexScope, index_activity, search_index
+from .index import IndexScope, index_activity, list_index, remove_index_source, search_index
 from .knowledge import read_activity
 from .models import Record
 from .siteurl import BaseURL
@@ -738,12 +738,17 @@ def cmd_index_add(ctx: Context) -> None:
     )
 
 
-def cmd_index_search(ctx: Context) -> None:
+def _index_scope(ctx: Context) -> IndexScope:
     site = ctx.config().site(ctx.args.site)
     if site.user_id is None:
         raise ConfigError("index_identity_required", "A configured account ID is required.")
-    scope = IndexScope(site.url.value, site.user_id, ctx.args.course_id)
-    result = search_index(Path(ctx.args.database), scope, ctx.args.query, limit=ctx.args.limit)
+    return IndexScope(site.url.value, site.user_id, ctx.args.course_id)
+
+
+def cmd_index_search(ctx: Context) -> None:
+    result = search_index(
+        Path(ctx.args.database), _index_scope(ctx), ctx.args.query, limit=ctx.args.limit
+    )
 
     def human() -> None:
         print("Local historical snapshots; current Moodle access is not verified.")
@@ -755,6 +760,46 @@ def cmd_index_search(ctx: Context) -> None:
             print("(no matches)")
 
     ctx.out.emit(result, human)
+
+
+def cmd_index_list(ctx: Context) -> None:
+    result = list_index(
+        Path(ctx.args.database), _index_scope(ctx), offset=ctx.args.offset, limit=ctx.args.limit
+    )
+
+    def human() -> None:
+        print("Latest stored snapshots; current Moodle access is not verified.")
+        for entry in result.entries:
+            print(f"{entry.title} ({entry.kind}: {entry.selector})")
+            print(f"  Source ID: {entry.source_id}")
+            print(f"  Retrieved: {entry.retrieved_at}")
+            print(f"  Snapshot token: {entry.snapshot_token}")
+            print(f"  Source: {entry.activity_url}")
+        print(f"Stored sources: {result.source_count}")
+        if result.next_offset is not None:
+            print(f"Next offset: {result.next_offset}")
+
+    ctx.out.emit(result, human)
+
+
+def cmd_index_remove(ctx: Context) -> None:
+    if not ctx.args.confirm:
+        raise ConfigError(
+            "index_remove_confirmation", "Use --confirm to remove the selected snapshot."
+        )
+    result = remove_index_source(
+        Path(ctx.args.database),
+        _index_scope(ctx),
+        ctx.args.source_id,
+        snapshot_token=ctx.args.snapshot_token,
+    )
+    ctx.out.emit(
+        result,
+        lambda: print(
+            f"Removed stored snapshot {result.source_id}. "
+            f"{result.source_count} sources remain. Not secure erasure."
+        ),
+    )
 
 
 def cmd_read(ctx: Context) -> None:
@@ -973,6 +1018,19 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("database", help="explicit local index file")
     p.add_argument("query", help="1-16 literal words, combined with AND")
     p.add_argument("--limit", type=int, default=10, help="result count, 1-20")
+    p = add("index-list", cmd_index_list, "list local stored source metadata")
+    p.add_argument("course_id", type=int, help="numeric course ID")
+    p.add_argument("database", help="explicit local index file")
+    p.add_argument("--offset", type=int, default=0, help="offset, 0-1000")
+    p.add_argument("--limit", type=int, default=20, help="result count, 1-20")
+    p = add("index-remove", cmd_index_remove, "remove one exact local snapshot")
+    p.add_argument("course_id", type=int, help="numeric course ID")
+    p.add_argument("database", help="explicit local index file")
+    p.add_argument("source_id", help="exact source ID from index-list")
+    p.add_argument("--snapshot-token", required=True, help="exact snapshot token from index-list")
+    p.add_argument(
+        "--confirm", action="store_true", help="confirm logical removal, not secure erasure"
+    )
     p = add("read", cmd_read, "print the text of a course file (PDF, HTML or text)")
     p.add_argument("url", help="file URL as shown by 'files'")
     p = add("download", cmd_download, "download one course file")
