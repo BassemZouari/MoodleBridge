@@ -178,6 +178,19 @@ def build_server(
         return {"sections": dump(call(site, lambda c: c.course_contents(course_id)))}
 
     @mcp.tool(annotations=READ_ONLY)
+    def moodle_course_updates(
+        course_id: CourseId,
+        since: Annotated[int, Field(ge=0, description="Unix timestamp in seconds.")],
+        site: SiteArg = None,
+    ) -> dict[str, Any]:
+        """Advisory module update hints, not a complete change feed or access grant.
+
+        An empty result never establishes that course content is unchanged.
+        Refresh course contents before synchronization.
+        """
+        return dict(call(site, lambda c: c.course_update_hints(course_id, since)).to_dict())
+
+    @mcp.tool(annotations=READ_ONLY)
     def moodle_deadlines(
         days: Annotated[int, Field(ge=1, le=366, description="Days to look ahead.")] = 14,
         course_id: Annotated[int | None, Field(ge=1, description="Limit to one course.")] = None,

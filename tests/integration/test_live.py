@@ -94,6 +94,16 @@ def test_courses_and_search(lab: dict[str, Any], live: MoodleClient) -> None:
     assert found[0].self_enrolment is True
 
 
+def test_course_update_hints(lab: dict[str, Any], live: MoodleClient) -> None:
+    course_id = lab["courses"]["alg"]
+    result = live.course_update_hints(course_id, 0)
+    sections = live.course_contents(course_id)
+    visible = {m.id for s in sections if s.visible for m in s.modules if m.visible}
+    assert result.course_id == course_id and result.since == 0
+    assert result.module_ids and set(result.module_ids) <= visible
+    assert not result.complete
+
+
 def test_course_contents(lab: dict[str, Any], live: MoodleClient) -> None:
     sections = live.course_contents(lab["courses"]["alg"])
     modules = {m.name: m for s in sections for m in s.modules}

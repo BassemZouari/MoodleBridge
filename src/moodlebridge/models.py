@@ -324,3 +324,14 @@ class LessonAccess(Record):
     review_mode: bool
     left_during_timed_session: bool
     restrictions: tuple[LessonRestriction, ...]
+
+
+@dataclass(frozen=True)
+class CourseUpdateHints(Record):
+    course_id: int
+    since: int
+    module_ids: tuple[int, ...]
+    warning_count: int
+    # This API is not a complete change feed. Never use an empty result to
+    # skip the fresh inventory or to authorize a cached file download.
+    complete: bool = False

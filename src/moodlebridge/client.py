@@ -29,6 +29,7 @@ from .models import (
     CourseFile,
     CourseGrades,
     CourseSearchResult,
+    CourseUpdateHints,
     Deadline,
     Discussion,
     Forum,
@@ -62,6 +63,7 @@ FUNCTIONS: frozenset[str] = frozenset(
         SITE_INFO,
         "core_enrol_get_users_courses",
         "core_course_get_contents",
+        "core_course_get_updates_since",
         "core_course_search_courses",
         "core_calendar_get_action_events_by_timesort",
         "mod_assign_get_assignments",
@@ -85,6 +87,7 @@ FUNCTIONS: frozenset[str] = frozenset(
 FEATURES: Mapping[str, tuple[str, ...]] = {
     "courses": ("core_enrol_get_users_courses",),
     "course contents and files": ("core_course_get_contents",),
+    "course update hints": ("core_course_get_updates_since",),
     "books": ("core_course_get_contents",),
     "glossary listing": ("mod_glossary_get_glossaries_by_courses",),
     "glossary entries": (
@@ -371,6 +374,46 @@ class MoodleClient:
                 )
             )
         return sections
+
+    def course_update_hints(self, course_id: int, since: int) -> CourseUpdateHints:
+        """Return advisory server-reported module changes, not a complete change feed."""
+        _positive_id(course_id, "course_id")
+        if type(since) is not int or not 0 <= since <= int(time.time()):
+            raise ProtocolError(
+                "invalid_argument", "since must be a nonnegative Unix timestamp not in the future."
+            )
+        raw = _obj(
+            self._call(
+                "core_course_get_updates_since",
+                {
+                    "courseid": course_id,
+                    "since": since,
+                    "filter": ["configuration", "fileareas"],
+                },
+            ),
+            "course update hints",
+        )
+        instances = raw.get("instances")
+        warnings = raw.get("warnings")
+        if not isinstance(instances, list) or not isinstance(warnings, list):
+            raise ProtocolError("unexpected_response", "Missing or invalid course update hints.")
+        ids: set[int] = set()
+        for value in instances:
+            item = _obj(value, "updated module")
+            updates = item.get("updates")
+            if item.get("contextlevel") != "module" or not isinstance(updates, list) or not updates:
+                raise ProtocolError("unexpected_response", "Invalid course update instance.")
+            module_id = _id(item.get("id"), "updated module")
+            if module_id in ids:
+                raise ProtocolError("unexpected_response", "Duplicate course update module.")
+            for update in updates:
+                area = _obj(update, "updated area").get("name")
+                if not isinstance(area, str) or not area or len(area) > 256:
+                    raise ProtocolError("unexpected_response", "Invalid course update area.")
+            # Deliberately omit raw area names, item IDs, timestamps, warning
+            # messages and plugin-specific payloads.
+            ids.add(module_id)
+        return CourseUpdateHints(course_id, since, tuple(sorted(ids)), len(warnings))
 
     # ------------------------------------------------------------- assignments
 

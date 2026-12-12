@@ -113,7 +113,7 @@ The CLI and MCP server share the same read-only client. See [Architecture](docs/
   install, no admin rights needed and no scraping.
 - **Works with single sign-on.** Browser login supports SSO and MFA. You can
   also use a username and password or an existing token.
-- **Read-only by design.** It can call only 19 allow-listed Moodle functions.
+- **Read-only by design.** It can call only 20 allow-listed Moodle functions.
   No code path submits, posts, enrols or edits anything.
 - **Safe to use with AI assistants.**
   - Tokens stay in your operating system's credential store and never reach the model.
@@ -126,7 +126,7 @@ The CLI and MCP server share the same read-only client. See [Architecture](docs/
 
 ## Use it from an AI assistant
 
-`moodlebridge mcp` runs an MCP server on stdio with 20 read-only tools. They
+`moodlebridge mcp` runs an MCP server on stdio with 21 read-only tools. They
 cover courses, contents, deadlines, assignments, submission status, grades,
 quizzes, announcements, forums, pages, books, glossaries, lessons, notifications and file text.
 
