@@ -9,13 +9,13 @@ Moodle mobile app uses. From the command line, or through a
 [Model Context Protocol](https://modelcontextprotocol.io) server for Claude,
 VS Code and other MCP clients, you can:
 
-- list deadlines
+- list deadlines and export them to a local iCalendar file
 - read announcements, forum posts and course pages
 - check grades and feedback
 - extract text from course PDFs
 - mirror a course's files to a folder
 
-[Install v1.0.0](#install) · [MCP setup](docs/mcp.md) · [Release files](https://github.com/bassemzouari/MoodleBridge/releases/tag/v1.0.0)
+[Install v1.1.0](#install) · [MCP setup](docs/mcp.md) · [Release files](https://github.com/bassemzouari/MoodleBridge/releases/tag/v1.1.0)
 
 ## Install
 
@@ -23,9 +23,9 @@ MoodleBridge needs Python 3.12 or newer. Install it as a standalone command
 with [uv](https://docs.astral.sh/uv/) or [pipx](https://pipx.pypa.io/):
 
 ```console
-uv tool install git+https://github.com/bassemzouari/MoodleBridge@v1.0.0
+uv tool install git+https://github.com/bassemzouari/MoodleBridge@v1.1.0
 # or
-pipx install git+https://github.com/bassemzouari/MoodleBridge@v1.0.0
+pipx install git+https://github.com/bassemzouari/MoodleBridge@v1.1.0
 ```
 
 Every [GitHub release](https://github.com/bassemzouari/MoodleBridge/releases)
@@ -39,6 +39,7 @@ moodlebridge login                                     # browser SSO, password o
 moodlebridge doctor                                    # shows which features your site offers
 moodlebridge courses
 moodlebridge deadlines --days 7
+moodlebridge calendar deadlines.ics --days 30
 moodlebridge announcements ALG
 moodlebridge files ALG
 moodlebridge read <file URL from 'files'>              # prints a PDF, HTML or text file as text

@@ -190,7 +190,7 @@ def test_notifications(lab: dict[str, Any], live: MoodleClient) -> None:
 
 
 def test_cli(
-    lab: dict[str, Any], lab_store: MemoryStore, capsys: pytest.CaptureFixture[str]
+    lab: dict[str, Any], lab_store: MemoryStore, capsys: pytest.CaptureFixture[str], tmp_path: Path
 ) -> None:
     def run(*argv: str) -> Any:
         assert main(["--json", *argv], store=lab_store) == 0, capsys.readouterr().err
@@ -201,6 +201,13 @@ def test_cli(
     assert all(doctor["features"].values()), doctor
     assert {c["short_name"] for c in run("courses")} == {"ALG", "NET"}
     assert any("Exercise 1" in d["name"] for d in run("deadlines"))
+    calendar_path = tmp_path / "deadlines.ics"
+    result = run("calendar", str(calendar_path), "-c", "ALG")
+    assert result["events"] >= 1
+    calendar = calendar_path.read_bytes()
+    assert b"SUMMARY:Exercise 1" in calendar
+    assert b"SUMMARY:Quiz 1" not in calendar
+    assert calendar.endswith(b"END:VCALENDAR\r\n")
     assert "- CLRS" in run("pages", "ALG")[0]["text"]
 
 

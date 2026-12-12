@@ -48,10 +48,35 @@ full name. Use `moodlebridge COMMAND --help` for every option.
 | Command | Description |
 | --- | --- |
 | `deadlines [--days N] [-c COURSE]` | Upcoming items from the timeline (at most 400). Overdue items are included for 7 days. |
+| `calendar FILE [--days N] [-c COURSE]` | Export upcoming deadlines to a new local iCalendar file. |
 | `assignments [-c COURSE]` | Assignments with due dates |
 | `submission ASSIGNMENT_ID` | Your submission status, grade and feedback |
 | `quizzes [-c COURSE]` | Quizzes with open and close times |
 | `grades [-c COURSE]` | Grade overview, or one course's grade report |
+
+### Calendar export
+
+`moodlebridge calendar deadlines.ics --days 30` exports a snapshot of the
+same bounded deadline source as the timeline, without requesting overdue
+items. The timeline route collects at most 400 events before the optional
+course filter; this is not a complete institutional calendar.
+Use `-c COURSE` to limit the export to one course. Events contain the activity
+name, course name and UTC deadline, as one-minute transparent events that
+are not intended to reserve busy time. The explicit duration preserves the
+start time in calendar applications that reinterpret zero-duration events.
+The export does not add remote URLs or raw account IDs to the event fields.
+Event identifiers are deterministic hashes scoped to the site and authenticated
+account. They are pseudonymous, not anonymous. If the site switches between
+timeline and activity fallback, event identifiers may change. The file is not a live subscription; repeated
+imports and removal of old events depend on the calendar application.
+
+The destination directory must already exist. Existing files are never
+overwritten. The complete file is staged before publication (POSIX requires
+hard-link support); abrupt termination may leave a temporary .part file.
+No file is created if no deadlines are returned. Exported course and
+activity names may be private: choose a private destination and
+only import into a calendar you are authorized to share. `--json` returns the
+output path and event count, not the contents (path is null for zero events).
 
 ## Communication
 

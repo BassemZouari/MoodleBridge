@@ -29,6 +29,12 @@ that always fails. `tests/fakemoodle.py` implements the Moodle web service
 functions MoodleBridge uses, so the client, CLI and MCP server can be tested
 end to end.
 
+The package CI job also runs an independent calendar import check with
+khal 0.14.1 through uvx. The check uses synthetic events and a disposable
+local calendar, never a personal calendar or account. It verifies Unicode,
+UTC dates and stable identifiers on repeated import; no runtime dependency
+is added to MoodleBridge.
+
 ## Real-Moodle tests
 
 `integration/lab.py` creates a disposable Moodle site in Docker:

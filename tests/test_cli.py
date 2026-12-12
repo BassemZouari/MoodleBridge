@@ -265,3 +265,52 @@ def test_local_io_errors_are_reported_without_traceback(
     assert code == 1
     assert err.startswith("error: ")
     assert "Traceback" not in err
+
+
+@pytest.mark.usefixtures("configured")
+def test_calendar_export(run: Run, tmp_path: Path) -> None:
+    destination = tmp_path / "deadlines.ics"
+    code, out, err = run("calendar", str(destination), "--days", "30", "-c", "101")
+    assert code == 0, err
+    assert "1 event)" in out
+    data = destination.read_bytes()
+    assert b"SUMMARY:Exercise 1\r\n" in data
+    assert TOKEN.encode() not in data
+    code, _, err = run("calendar", str(destination))
+    assert code == 1 and "already exists" in err
+    assert destination.read_bytes() == data
+
+
+@pytest.mark.usefixtures("configured")
+def test_calendar_invalid_days_no_output(run: Run, tmp_path: Path) -> None:
+    destination = tmp_path / "invalid.ics"
+    code, _, _ = run("calendar", str(destination), "--days", "0")
+    assert code != 0
+    assert not destination.exists()
+
+
+@pytest.mark.usefixtures("configured")
+def test_calendar_empty_result(
+    run_json: RunJson, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from moodlebridge.client import MoodleClient
+
+    monkeypatch.setattr(MoodleClient, "deadlines", lambda self, **kwargs: [])
+    destination = tmp_path / "empty.ics"
+    assert run_json("calendar", str(destination)) == {"path": None, "events": 0}
+    assert not destination.exists()
+
+
+@pytest.mark.usefixtures("configured")
+def test_calendar_publication_failure(
+    run: Run, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def fail(*args):
+        raise OSError("synthetic publication failure")
+
+    monkeypatch.setattr(os, "rename" if os.name == "nt" else "link", fail)
+    destination = tmp_path / "failed.ics"
+    code, _, err = run("calendar", str(destination))
+    assert code == 1 and "synthetic publication failure" in err
+    assert not destination.exists()
+    assert list(tmp_path.glob(".moodlebridge-calendar-*.part")) == []

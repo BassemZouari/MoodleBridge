@@ -5,13 +5,13 @@
 MoodleBridge needs Python 3.12 or newer on Windows, macOS or Linux.
 
 ```console
-uv tool install git+https://github.com/bassemzouari/MoodleBridge@v1.0.0
+uv tool install git+https://github.com/bassemzouari/MoodleBridge@v1.1.0
 ```
 
 With pipx instead of uv:
 
 ```console
-pipx install git+https://github.com/bassemzouari/MoodleBridge@v1.0.0
+pipx install git+https://github.com/bassemzouari/MoodleBridge@v1.1.0
 ```
 
 Check the installation:
@@ -54,6 +54,7 @@ hidden prompt. [Authentication](authentication.md) explains each method in detai
 moodlebridge doctor              # which features your site offers
 moodlebridge courses             # enrolled courses
 moodlebridge deadlines           # what is due in the next 14 days
+moodlebridge calendar deadlines.ics --days 30  # export a local snapshot
 moodlebridge contents ALG        # sections and activities of a course
 moodlebridge announcements ALG
 moodlebridge grades              # overview; add -c ALG for one course
