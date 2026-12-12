@@ -208,6 +208,22 @@ def test_glossaries(lab: dict[str, Any], live: MoodleClient) -> None:
     assert page.total == 2
 
 
+def test_lessons(lab: dict[str, Any], live: MoodleClient) -> None:
+    course_id = lab["courses"]["net"]
+    lessons = {item.id: item for item in live.lessons(course_id)}
+    lesson = lessons[lab["lesson"]]
+    assert lesson.name == "Networking lesson"
+    assert "Transport overview." in (lesson.description or "")
+    assert lesson.practice is True
+    status = live.lesson_access(course_id, lesson.id)
+    assert status.attempts == 0 and status.restrictions == ()
+    locked = live.lesson_access(course_id, lab["lockedlesson"])
+    assert locked.attempts == 0
+    assert "passwordprotectedlesson" in {r.reason for r in locked.restrictions}
+    assert locked.lesson.description is None
+    assert live.lesson_access(course_id, lesson.id).attempts == 0
+
+
 def test_notifications(lab: dict[str, Any], live: MoodleClient) -> None:
     notifications = live.notifications()
     assert notifications.unread >= 1
@@ -234,6 +250,9 @@ def test_cli(
     assert b"SUMMARY:Quiz 1" not in calendar
     assert calendar.endswith(b"END:VCALENDAR\r\n")
     assert "- CLRS" in run("pages", "ALG")[0]["text"]
+    lessons = run("lessons", "NET")
+    assert {item["id"] for item in lessons} == {lab["lesson"], lab["lockedlesson"]}
+    assert run("lessons", "NET", "--lesson", str(lab["lesson"]))["attempts"] == 0
     glossary = run("glossaries", "NET")[0]
     assert glossary["id"] == lab["glossary"]
     entries = run("glossaries", "NET", "--glossary", str(lab["glossary"]))

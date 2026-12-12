@@ -5,8 +5,8 @@ under consideration. Issues and discussion are welcome before any work starts.
 
 ## Next
 
-- **More activity types.** Lessons, using read-only web service functions
-  without starting or changing attempts.
+- **Lesson content.** Investigate safe content-only retrieval without
+  exposing assessment answers, bypassing restrictions or changing attempts.
 - **Packaging.** Publish to PyPI with trusted publishing.
 
 ## Later

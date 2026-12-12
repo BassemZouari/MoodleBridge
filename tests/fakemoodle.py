@@ -429,6 +429,41 @@ def default_handlers() -> dict[str, Callable[[dict[str, Any]], Any]]:
             ],
             "warnings": [],
         },
+        "mod_lesson_get_lessons_by_courses": lambda p: {
+            "lessons": [
+                {
+                    "id": 71,
+                    "coursemodule": 92,
+                    "course": 101,
+                    "name": "Systems lesson",
+                    "intro": "<p>Lesson overview.</p><script>hidden</script>",
+                    "practice": False,
+                    "timelimit": 600,
+                    "password": "synthetic-private-password",
+                    "answers": ["not exposed"],
+                },
+                {"id": 72, "coursemodule": 93, "course": 101, "name": "Locked lesson"},
+                {"id": 73, "coursemodule": 94, "course": 102, "name": "Other course"},
+            ],
+            "warnings": [],
+        },
+        "mod_lesson_get_lesson_access_information": lambda p: {
+            "attemptscount": 0,
+            "reviewmode": False,
+            "leftduringtimedsession": False,
+            "preventaccessreasons": [
+                {
+                    "reason": "passwordprotectedlesson",
+                    "message": "<p>Password required.</p><script>hidden</script>",
+                    "data": "synthetic-raw-field",
+                }
+            ]
+            if p["lessonid"] == "72"
+            else [],
+            "canmanage": False,
+            "firstpageid": 999,
+            "warnings": [],
+        },
         "message_popup_get_popup_notifications": lambda p: {
             "notifications": [
                 {

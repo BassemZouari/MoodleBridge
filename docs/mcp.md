@@ -88,6 +88,7 @@ fields in both).
 | `moodle_pages` | A course's pages, or the text of one page |
 | `moodle_books` | List visible books and chapter headings; read a selected chapter with module and chapter IDs |
 | `moodle_glossaries` | List course glossaries or browse a page of entries |
+| `moodle_lessons` | List lessons or inspect account-specific access status without starting an attempt |
 | `moodle_notifications` | Recent notifications and the unread count |
 | `moodle_file_text` | Text of a course file (PDF, HTML or plain text) from the configured site |
 

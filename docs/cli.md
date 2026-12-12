@@ -41,6 +41,7 @@ full name. Use `moodlebridge COMMAND --help` for every option.
 | `pages COURSE [--module ID]` | List pages, or print one page as text |
 | `books COURSE [--module ID] [--chapter ID]` | List book chapters or read a selected chapter. |
 | `glossaries COURSE [--glossary ID] [--letter LETTER] [--page N]` | List glossaries or browse a bounded page of entries. |
+| `lessons COURSE [--lesson ID]` | List lesson metadata or inspect access status. |
 | `read URL` | Print the text of a course file (PDF, HTML or plain text) |
 | `download URL [-o DIR] [--force]` | Save one file |
 | `sync COURSE DIR [--dry-run]` | Mirror all course files into a folder (see below) |
@@ -71,6 +72,18 @@ Definitions are inert plain text, bounded to 20,000 characters per entry.
 Approved entries and the user's own pending entries may be returned.
 Other unapproved entries, author IDs, ratings, comments and attachments
 are not exposed. The tool does not approve, add or modify entries.
+
+### Lessons
+
+Use `moodlebridge lessons NET` to discover lesson IDs, then
+`moodlebridge lessons NET --lesson 71` to inspect the selected lesson's
+account-specific access restrictions and recorded attempt count. Optional
+metadata (introduction, practice flag and time limit) may be absent when
+Moodle does not expose it; JSON uses null rather than guessing. A time
+limit of zero means no configured time limit. No reported restrictions
+does not guarantee that a later attempt will be permitted. The command
+does not start, resume or finish attempts, mark completion, submit answers,
+download lesson pages or expose raw answers, passwords or scoring data.
 
 ## Work and grades
 
