@@ -11,13 +11,14 @@ import sys
 import tempfile
 from collections.abc import Callable, Iterable, Sequence
 from dataclasses import replace
-from datetime import datetime
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
 from . import __version__, auth
 from . import config as config_module
 from .app import open_client, resolve_course
+from .calendar import render_calendar
 from .client import FEATURES, MoodleClient
 from .config import Config, Site, check_alias
 from .credentials import KeyringStore, TokenStore, check_token, env_var
@@ -439,6 +440,44 @@ def cmd_deadlines(ctx: Context) -> None:
     )
 
 
+def cmd_calendar(ctx: Context) -> None:
+    client = ctx.client()
+    course = ctx.course() if ctx.args.course else None
+    items = client.deadlines(days=ctx.args.days, overdue_days=0, course_id=course)
+    if not items:
+        ctx.out.emit(
+            {"path": None, "events": 0}, lambda: print("No upcoming deadlines; no file created.")
+        )
+        return
+    data = render_calendar(
+        items, site=client.base.value, user_id=client.info().user_id, stamp=datetime.now(UTC)
+    )
+    target = Path(ctx.args.destination).expanduser()
+    # Stage beside the target, so publication never crosses filesystems.
+    # Windows rename and POSIX hard-link creation both refuse existing targets.
+    fd, partial = tempfile.mkstemp(
+        prefix=".moodlebridge-calendar-", suffix=".part", dir=target.parent
+    )
+    try:
+        with os.fdopen(fd, "wb") as handle:
+            handle.write(data)
+            handle.flush()
+            os.fsync(handle.fileno())
+        try:
+            if os.name == "nt":
+                os.rename(partial, target)
+            else:
+                os.link(partial, target)
+        except FileExistsError:
+            raise MoodleBridgeError("file_exists", f"{target} already exists.") from None
+    finally:
+        Path(partial).unlink(missing_ok=True)
+    ctx.out.emit(
+        {"path": str(target), "events": len(items)},
+        lambda: print(f"Saved {target} ({len(items)} event{'s' if len(items) != 1 else ''})"),
+    )
+
+
 def cmd_grades(ctx: Context) -> None:
     client = ctx.client()
     if not ctx.args.course:
@@ -709,6 +748,10 @@ def build_parser() -> argparse.ArgumentParser:
     )
     p.add_argument("assignment", type=int, help="assignment ID (from 'assignments')")
     p = add("deadlines", cmd_deadlines, "upcoming and overdue items from your timeline")
+    p.add_argument("--days", type=int, default=14, help="look ahead this many days (default 14)")
+    course_arg(p, optional=True)
+    p = add("calendar", cmd_calendar, "export upcoming deadlines to a new iCalendar file")
+    p.add_argument("destination", help="new .ics file in an existing directory")
     p.add_argument("--days", type=int, default=14, help="look ahead this many days (default 14)")
     course_arg(p, optional=True)
     course_arg(

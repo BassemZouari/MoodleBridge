@@ -5,7 +5,6 @@ under consideration. Issues and discussion are welcome before any work starts.
 
 ## Next
 
-- **Calendar export.** Write upcoming deadlines to an iCalendar file.
 - **More activity types.** Books, lessons and glossaries, using their
   read-only web service functions.
 - **Packaging.** Publish to PyPI with trusted publishing.
