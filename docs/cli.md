@@ -37,6 +37,7 @@ full name. Use `moodlebridge COMMAND --help` for every option.
 | `courses [--all]` | Enrolled courses. `--all` includes hidden courses. |
 | `search TEXT [--page N]` | Search the course catalogue |
 | `contents COURSE` | Sections and activities, with dates |
+| `updates COURSE --since UNIX_SECONDS` | Advisory module update hints (not a complete change feed) |
 | `files COURSE` | Downloadable files with their URLs |
 | `pages COURSE [--module ID]` | List pages, or print one page as text |
 | `books COURSE [--module ID] [--chapter ID]` | List book chapters or read a selected chapter. |
@@ -136,6 +137,18 @@ output path and event count, not the contents (path is null for zero events).
 | --- | --- |
 | `mcp` | Run the MCP server on stdio ([MCP server](mcp.md)) |
 | `mcp-config` | Print a client configuration snippet |
+
+## Course update hints
+
+`moodlebridge updates ALG --since 1700000000` asks Moodle for changes
+reported by its module callbacks since a nonnegative Unix timestamp in seconds.
+It requests configuration and file-area signals, returns only module IDs and
+a warning count, and never claims a complete feed (`complete: false`).
+An empty response does not prove that the course is unchanged. File removal,
+renames, access changes, timestamp granularity and plugin behavior can make
+the signal incomplete. There is no cursor, cached authorization or automatic
+skip; actual sync still retrieves fresh course contents. The same advisory
+query is available through `moodle_course_updates`.
 
 ## Sync
 

@@ -37,6 +37,7 @@ disables only the features that depend on it.
 | identity check (always) | `core_webservice_get_site_info` |
 | courses | `core_enrol_get_users_courses` |
 | course contents and files | `core_course_get_contents` |
+| advisory course updates | `core_course_get_updates_since` |
 | course search | `core_course_search_courses` |
 | deadlines | `core_calendar_get_action_events_by_timesort`, falling back to assignment and quiz dates |
 | assignments | `mod_assign_get_assignments`, `mod_assign_get_submission_status` |

@@ -377,6 +377,22 @@ def cmd_contents(ctx: Context) -> None:
     ctx.out.emit(sections, human)
 
 
+def cmd_updates(ctx: Context) -> None:
+    result = ctx.client().course_update_hints(ctx.course(), ctx.args.since)
+
+    def human() -> None:
+        print("Advisory module update hints (not a complete change feed):")
+        for module_id in result.module_ids:
+            print(f"  Module {module_id}")
+        if not result.module_ids:
+            print("  No updates reported.")
+        if result.warning_count:
+            print(f"  Server warnings: {result.warning_count}")
+        print("Always refresh course contents before synchronization.")
+
+    ctx.out.emit(result, human)
+
+
 def cmd_files(ctx: Context) -> None:
     sections = ctx.client().course_contents(ctx.course())
     rows = [
@@ -830,6 +846,9 @@ def build_parser() -> argparse.ArgumentParser:
             p.add_argument("course", help=help_text)
 
     course_arg(add("contents", cmd_contents, "show a course's sections and activities"))
+    p = add("updates", cmd_updates, "advisory module changes since a Unix timestamp")
+    course_arg(p)
+    p.add_argument("--since", type=int, required=True, help="Unix timestamp in seconds")
     course_arg(add("files", cmd_files, "list a course's downloadable files"))
     course_arg(add("assignments", cmd_assignments, "list assignments and due dates"), optional=True)
     p = add(

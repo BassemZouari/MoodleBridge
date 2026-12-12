@@ -76,6 +76,7 @@ fields in both).
 | `moodle_courses` | Enrolled courses with IDs, dates and progress |
 | `moodle_search_courses` | Search the site's course catalogue |
 | `moodle_course_contents` | Sections, activities, dates, links and file URLs of a course |
+| `moodle_course_updates` | Advisory module update hints since a Unix timestamp; not a complete feed |
 | `moodle_deadlines` | Upcoming and recently overdue items from the timeline |
 | `moodle_assignments` | Assignments with descriptions and dates |
 | `moodle_submission_status` | Your submission status, grade and feedback for one assignment |

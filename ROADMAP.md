@@ -15,8 +15,10 @@ under consideration. Issues and discussion are welcome before any work starts.
   you teach, and grade only after an explicit confirmation step. Write access
   needs a separate design, threat model and review. It will never be a flag
   on the read-only client.
-- **Incremental sync for large courses.** Use `timemodified` to skip
-  unchanged sections.
+- **Incremental sync for large courses.** Investigate a reliable per-file
+  change contract. Aggregate timestamps and module update hints do not prove
+  an unchanged inventory or current access. Full metadata remains required
+  for safe synchronization until a stronger contract is qualified.
 
 ## Not planned
 

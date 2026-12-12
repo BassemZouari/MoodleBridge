@@ -4,6 +4,13 @@ All notable changes to MoodleBridge are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project uses
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+
+- Advisory course module update hints through CLI and MCP. The result is not
+  a complete change feed; sync continues to fetch fresh metadata.
+
 ## [1.2.1] - 2026-12-12
 
 ### Fixed

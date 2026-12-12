@@ -17,6 +17,7 @@ EXPECTED_TOOLS = {
     "moodle_courses",
     "moodle_search_courses",
     "moodle_course_contents",
+    "moodle_course_updates",
     "moodle_deadlines",
     "moodle_assignments",
     "moodle_submission_status",

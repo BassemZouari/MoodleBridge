@@ -86,6 +86,21 @@ def default_handlers() -> dict[str, Callable[[dict[str, Any]], Any]]:
                 "hidden": True,
             },
         ],
+        "core_course_get_updates_since": lambda p: {
+            "instances": [
+                {
+                    "contextlevel": "module",
+                    "id": 12,
+                    "updates": [{"name": "contentfiles", "itemids": [999]}],
+                },
+                {
+                    "contextlevel": "module",
+                    "id": 11,
+                    "updates": [{"name": "configuration", "timeupdated": NOW}],
+                },
+            ],
+            "warnings": [{"warningcode": "synthetic", "message": "not projected"}],
+        },
         "core_course_get_contents": lambda p: [
             {
                 "id": 1,
