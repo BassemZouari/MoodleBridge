@@ -4,13 +4,19 @@ All notable changes to MoodleBridge are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project uses
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [1.2.1] - 2026-12-12
 
 ### Fixed
 
 - Bind sync manifests to the authenticated account, reject ambiguous legacy
   ownership and concurrent sync writers, and preserve local files appearing
   or changing during downloads. New file publication cannot replace an existing file.
+
+**Upgrade note:** Existing version 1 sync manifests do not identify their owner.
+Version 1.2.1 refuses them rather than assigning ownership implicitly. Use a
+new destination, or explicitly archive the old manifest and leave its existing
+files unmanaged. See [sync recovery](docs/cli.md#sync). Do not run older and
+newer sync versions against the same directory or edit it during sync.
 
 ## [1.2.0] - 2026-12-12
 
@@ -56,6 +62,7 @@ First public release.
 - Unit tests with an in-memory fake Moodle.
 - Integration tests against real Moodle 4.5 LTS and 5.3 sites in Docker.
 
+[1.2.1]: https://github.com/bassemzouari/MoodleBridge/releases/tag/v1.2.1
 [1.2.0]: https://github.com/bassemzouari/MoodleBridge/releases/tag/v1.2.0
 [1.1.0]: https://github.com/bassemzouari/MoodleBridge/releases/tag/v1.1.0
 [1.0.0]: https://github.com/bassemzouari/MoodleBridge/releases/tag/v1.0.0

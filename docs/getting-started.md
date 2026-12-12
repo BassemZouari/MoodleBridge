@@ -5,13 +5,13 @@
 MoodleBridge needs Python 3.12 or newer on Windows, macOS or Linux.
 
 ```console
-uv tool install git+https://github.com/bassemzouari/MoodleBridge@v1.2.0
+uv tool install git+https://github.com/bassemzouari/MoodleBridge@v1.2.1
 ```
 
 With pipx instead of uv:
 
 ```console
-pipx install git+https://github.com/bassemzouari/MoodleBridge@v1.2.0
+pipx install git+https://github.com/bassemzouari/MoodleBridge@v1.2.1
 ```
 
 Check the installation:
