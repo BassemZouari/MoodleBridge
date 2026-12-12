@@ -16,7 +16,7 @@ VS Code and other MCP clients, you can:
 - extract text from course PDFs
 - mirror a course's files to a folder
 
-[Install v1.2.1](#install) · [MCP setup](docs/mcp.md) · [Release files](https://github.com/bassemzouari/MoodleBridge/releases/tag/v1.2.1)
+[Install v1.3.0](#install) · [MCP setup](docs/mcp.md) · [Release files](https://github.com/bassemzouari/MoodleBridge/releases/tag/v1.3.0)
 
 ## Install
 
@@ -24,9 +24,9 @@ MoodleBridge needs Python 3.12 or newer. Install it as a standalone command
 with [uv](https://docs.astral.sh/uv/) or [pipx](https://pipx.pypa.io/):
 
 ```console
-uv tool install git+https://github.com/bassemzouari/MoodleBridge@v1.2.1
+uv tool install git+https://github.com/bassemzouari/MoodleBridge@v1.3.0
 # or
-pipx install git+https://github.com/bassemzouari/MoodleBridge@v1.2.1
+pipx install git+https://github.com/bassemzouari/MoodleBridge@v1.3.0
 ```
 
 Every [GitHub release](https://github.com/bassemzouari/MoodleBridge/releases)
