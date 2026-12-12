@@ -9,6 +9,7 @@ All notable changes to MoodleBridge are documented here. The format follows
 ### Added
 
 - Explicit local, account/site/course-bound full-text knowledge indexing and offline search.
+- Paginated local index metadata listing and confirmed single-snapshot logical removal.
 
 ## [1.3.0] - 2026-12-12
 

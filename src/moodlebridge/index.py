@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import hashlib
+import json
 import os
 import re
 import sqlite3
@@ -10,6 +11,7 @@ from collections.abc import Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass
 from pathlib import Path
+from typing import Any
 
 from .client import MoodleClient
 from .errors import MoodleBridgeError
@@ -282,3 +284,115 @@ def search_index(path: Path, scope: IndexScope, query: str, *, limit: int = 10) 
             for r in rows
         )
     return IndexSearch(scope, query, hits)
+
+
+@dataclass(frozen=True)
+class IndexEntry(Record):
+    source_id: str
+    module_id: int
+    kind: str
+    selector: str
+    title: str
+    activity_url: str
+    modified: str | None
+    retrieved_at: str
+    text_sha256: str
+    text_capped: bool
+    snapshot_token: str
+
+
+@dataclass(frozen=True)
+class IndexListing(Record):
+    scope: IndexScope
+    entries: tuple[IndexEntry, ...]
+    source_count: int
+    next_offset: int | None
+    current_access_verified: bool = False
+
+
+@dataclass(frozen=True)
+class IndexRemoval(Record):
+    scope: IndexScope
+    source_id: str
+    retrieved_at: str
+    snapshot_token: str
+    source_count: int
+    removed: bool = True
+    secure_erasure: bool = False
+
+
+def _index_entry(row: tuple[Any, ...]) -> IndexEntry:
+    if not isinstance(row[4], str):
+        raise MoodleBridgeError("invalid_index", "Index contains missing document records.")
+    values = (*row[:9], bool(row[9]))
+    token = hashlib.sha256(
+        json.dumps(values, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
+    ).hexdigest()
+    return IndexEntry(
+        row[0],
+        row[1],
+        row[2],
+        row[3],
+        row[4],
+        row[5],
+        row[6],
+        row[7],
+        row[8],
+        bool(row[9]),
+        token,
+    )
+
+
+def list_index(path: Path, scope: IndexScope, *, offset: int = 0, limit: int = 20) -> IndexListing:
+    """List local source metadata, without source body text or a network request."""
+    if type(offset) is not int or not 0 <= offset <= MAX_SOURCES:
+        raise MoodleBridgeError("invalid_index_offset", "Offset must be 0-1000.")
+    if type(limit) is not int or not 1 <= limit <= MAX_RESULTS:
+        raise MoodleBridgeError("invalid_index_limit", "Result limit must be 1-20.")
+    with _connect(path, scope, write=False) as db:
+        count = db.execute("SELECT count(*) FROM sources").fetchone()[0]
+        rows = db.execute(
+            """
+            SELECT s.source_id, s.module_id, s.kind, s.selector, documents.title,
+                   s.activity_url, s.modified, s.retrieved_at, s.text_sha256, s.text_capped
+            FROM sources AS s LEFT JOIN documents ON documents.rowid = s.id
+            ORDER BY s.source_id LIMIT ? OFFSET ?
+        """,
+            (limit, offset),
+        ).fetchall()
+        entries = tuple(_index_entry(r) for r in rows)
+    next_offset = offset + len(entries) if offset + len(entries) < count else None
+    return IndexListing(scope, entries, count, next_offset)
+
+
+def remove_index_source(
+    path: Path, scope: IndexScope, source_id: str, *, snapshot_token: str
+) -> IndexRemoval:
+    """Remove one exact stored snapshot, atomically; never promise secure erasure."""
+    if not isinstance(source_id, str) or not re.fullmatch(r"[0-9a-f]{64}", source_id):
+        raise MoodleBridgeError("invalid_index_source", "Use an exact 64-character source ID.")
+    if not isinstance(snapshot_token, str) or not re.fullmatch(r"[0-9a-f]{64}", snapshot_token):
+        raise MoodleBridgeError(
+            "invalid_index_snapshot", "Use the exact snapshot token from listing."
+        )
+    with _connect(path, scope, write=True) as db:
+        row = db.execute(
+            """
+            SELECT s.source_id, s.module_id, s.kind, s.selector, documents.title,
+                   s.activity_url, s.modified, s.retrieved_at, s.text_sha256, s.text_capped, s.id
+            FROM sources AS s LEFT JOIN documents ON documents.rowid = s.id
+            WHERE s.source_id = ?
+        """,
+            (source_id,),
+        ).fetchone()
+        if row is None:
+            raise MoodleBridgeError("index_source_not_found", "Source not found in this index.")
+        entry = _index_entry(row)
+        if entry.snapshot_token != snapshot_token:
+            raise MoodleBridgeError(
+                "index_snapshot_changed", "Snapshot changed; list the index again."
+            )
+        db.execute("DELETE FROM documents WHERE rowid = ?", (row[10],))
+        db.execute("DELETE FROM sources WHERE id = ?", (row[10],))
+        count = db.execute("SELECT count(*) FROM sources").fetchone()[0]
+    return IndexRemoval(scope, source_id, entry.retrieved_at, snapshot_token, count)

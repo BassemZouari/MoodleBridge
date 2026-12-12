@@ -197,6 +197,26 @@ after all users close it removes the local index, but is not secure erasure
 of backups or storage remnants. A failed initialization may leave an empty
 file; preserve it and choose a new destination. No MCP cache search is exposed.
 
+Use `index-list` to inspect the latest stored source metadata without
+retrieving document bodies or contacting Moodle. Results are ordered by source
+ID; pass `--offset` and `--limit` (1-20) to page through the list. Pages are
+not a consistent snapshot across separate commands if the index changes.
+
+```bash
+moodlebridge index-list 101 ./alg.sqlite --json
+moodlebridge index-remove 101 ./alg.sqlite SOURCE_ID --snapshot-token SNAPSHOT_TOKEN --confirm
+```
+
+Replace the placeholders with the exact ID and snapshot token returned by listing. The token fingerprints the
+listed metadata and returned-text digest, including the retrieval timestamp.
+Removal requires explicit confirmation, rejects a changed snapshot, and
+transactionally deletes the selected metadata and searchable document. It
+does not delete Moodle content or synchronized files. There is no bulk
+removal, and logical removal is not secure erasure: database pages, journal
+files, filesystem history and backups may retain earlier content. A subsequent
+explicit ingestion can restore a removed source. All operations remain
+account/site/course-bound; offline operations do not verify current access.
+
 ## Course update hints
 
 `moodlebridge updates ALG --since 1700000000` asks Moodle for changes
