@@ -4,7 +4,7 @@ All notable changes to MoodleBridge are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project uses
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [1.2.0] - 2026-12-12
 
 ### Added
 
@@ -48,5 +48,6 @@ First public release.
 - Unit tests with an in-memory fake Moodle.
 - Integration tests against real Moodle 4.5 LTS and 5.3 sites in Docker.
 
+[1.2.0]: https://github.com/bassemzouari/MoodleBridge/releases/tag/v1.2.0
 [1.1.0]: https://github.com/bassemzouari/MoodleBridge/releases/tag/v1.1.0
 [1.0.0]: https://github.com/bassemzouari/MoodleBridge/releases/tag/v1.0.0
