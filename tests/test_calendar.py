@@ -41,7 +41,7 @@ def test_calendar_structure_utc_and_no_source_url():
     assert b"DTSTART:20261213T100000Z\r\n" in data
     assert b"DTSTAMP:20261212T100000Z\r\n" in data
     assert b"SUMMARY:Exercise\r\nDESCRIPTION:Algorithms\r\n" in data
-    assert b"TRANSP:TRANSPARENT\r\n" in data
+    assert b"DURATION:PT1M\r\nTRANSP:TRANSPARENT\r\n" in data
     assert SITE.encode() not in data
     assert b"\n" not in data.replace(b"\r\n", b"")
 

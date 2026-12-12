@@ -64,6 +64,9 @@ def render_calendar(
                 "UID:" + _uid(item, site, user_id),
                 "DTSTAMP:" + timestamp,
                 "DTSTART:" + _utc(item.due),
+                # Explicit positive duration preserves time in clients that
+                # interpret a missing end/duration as an all-day event.
+                "DURATION:PT1M",
                 "TRANSP:TRANSPARENT",
                 "SUMMARY:" + _text(item.name),
                 "DESCRIPTION:" + _text(item.course_name),

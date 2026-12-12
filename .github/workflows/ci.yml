@@ -54,3 +54,5 @@ jobs:
           VIRTUAL_ENV=/tmp/wheel-test uv pip install dist/*.whl
           /tmp/wheel-test/bin/moodlebridge --version
           /tmp/wheel-test/bin/moodlebridge --help > /dev/null
+      - name: Verify calendar import in khal
+        run: /tmp/wheel-test/bin/python integration/calendar_import.py

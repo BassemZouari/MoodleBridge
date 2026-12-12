@@ -61,9 +61,11 @@ same bounded deadline source as the timeline, without requesting overdue
 items. The timeline route collects at most 400 events before the optional
 course filter; this is not a complete institutional calendar.
 Use `-c COURSE` to limit the export to one course. Events contain the activity
-name, course name and UTC deadline, without reserving busy time. The export
-does not add remote URLs or raw account IDs to the event fields. Event
-identifiers are deterministic hashes scoped to the site and authenticated
+name, course name and UTC deadline, as one-minute transparent events that
+are not intended to reserve busy time. The explicit duration preserves the
+start time in calendar applications that reinterpret zero-duration events.
+The export does not add remote URLs or raw account IDs to the event fields.
+Event identifiers are deterministic hashes scoped to the site and authenticated
 account. They are pseudonymous, not anonymous. If the site switches between
 timeline and activity fallback, event identifiers may change. The file is not a live subscription; repeated
 imports and removal of old events depend on the calendar application.
