@@ -24,6 +24,7 @@ from .config import Config, Site, check_alias
 from .credentials import KeyringStore, TokenStore, check_token, env_var
 from .documents import extract_text
 from .errors import ConfigError, MoodleBridgeError
+from .index import IndexScope, index_activity, search_index
 from .knowledge import read_activity
 from .models import Record
 from .siteurl import BaseURL
@@ -719,6 +720,43 @@ def cmd_knowledge(ctx: Context) -> None:
     ctx.out.emit(result, human)
 
 
+def cmd_index_add(ctx: Context) -> None:
+    result = index_activity(
+        ctx.client(),
+        ctx.course(),
+        Path(ctx.args.database),
+        ctx.args.module,
+        chapter_id=ctx.args.chapter,
+        file=ctx.args.file,
+    )
+    ctx.out.emit(
+        result,
+        lambda: print(
+            f"Indexed {result.title} (course {result.scope.course_id}; "
+            f"{result.source_count} sources). Historical snapshot."
+        ),
+    )
+
+
+def cmd_index_search(ctx: Context) -> None:
+    site = ctx.config().site(ctx.args.site)
+    if site.user_id is None:
+        raise ConfigError("index_identity_required", "A configured account ID is required.")
+    scope = IndexScope(site.url.value, site.user_id, ctx.args.course_id)
+    result = search_index(Path(ctx.args.database), scope, ctx.args.query, limit=ctx.args.limit)
+
+    def human() -> None:
+        print("Local historical snapshots; current Moodle access is not verified.")
+        for hit in result.hits:
+            print(f"{hit.title} ({hit.retrieved_at})")
+            print(f"Source: {hit.activity_url} [{hit.kind}: {hit.selector}]")
+            print(hit.snippet)
+        if not result.hits:
+            print("(no matches)")
+
+    ctx.out.emit(result, human)
+
+
 def cmd_read(ctx: Context) -> None:
     client = ctx.client()
     data = client.read_file(ctx.args.url)
@@ -921,6 +959,20 @@ def build_parser() -> argparse.ArgumentParser:
     selection = p.add_mutually_exclusive_group()
     selection.add_argument("--chapter", type=int, help="book chapter ID")
     selection.add_argument("--file", help="exact file path from course contents, starting with /")
+    p = add("index-add", cmd_index_add, "index one selected source in a local SQLite database")
+    course_arg(p)
+    p.add_argument("database", help="explicit local index file")
+    p.add_argument("--module", type=int, required=True, help="course module ID")
+    selection = p.add_mutually_exclusive_group()
+    selection.add_argument("--chapter", type=int, help="book chapter ID")
+    selection.add_argument("--file", help="exact file path from course contents, starting with /")
+    p = add(
+        "index-search", cmd_index_search, "search local historical snapshots (no Moodle request)"
+    )
+    p.add_argument("course_id", type=int, help="numeric course ID from index-add")
+    p.add_argument("database", help="explicit local index file")
+    p.add_argument("query", help="1-16 literal words, combined with AND")
+    p.add_argument("--limit", type=int, default=10, help="result count, 1-20")
     p = add("read", cmd_read, "print the text of a course file (PDF, HTML or text)")
     p.add_argument("url", help="file URL as shown by 'files'")
     p = add("download", cmd_download, "download one course file")

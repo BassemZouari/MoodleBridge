@@ -14,6 +14,7 @@ VS Code and other MCP clients, you can:
 - inspect lesson access status without starting an attempt
 - check grades and feedback
 - extract text from course PDFs
+- optionally index selected course sources locally and search historical snapshots
 - mirror a course's files to a folder
 
 [Install v1.3.0](#install) · [MCP setup](docs/mcp.md) · [Release files](https://github.com/bassemzouari/MoodleBridge/releases/tag/v1.3.0)

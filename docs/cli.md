@@ -165,6 +165,38 @@ operation is available through `moodle_knowledge`. No cache, bulk export,
 assessment pages, lesson pages, glossary entries, forums or external link
 fetching is included in this initial reader.
 
+## Local knowledge index
+
+This opt-in CLI feature stores selected authorized course sources in an explicit
+SQLite database. Use an existing private local directory, not a shared or
+cloud-synced folder. For example (substitute actual IDs and paths):
+
+```bash
+moodlebridge index-add ALG ./alg.sqlite --module 21 --file /intro.txt
+moodlebridge index-search 101 ./alg.sqlite "sorted"
+```
+
+Ingestion performs a fresh Moodle read and transactionally updates a source
+by its stable ID. Only the latest stored snapshot of each source is retained;
+there is no version history. A database is bound to the authenticated site, account and
+course; mismatched, unsupported or corrupt indexes are refused. The local
+search uses the configured account ID and numeric course ID, with no network
+request, and cannot establish current authorization. Results are historical
+snapshots with source links, retrieval timestamps, text digests and bounded
+snippets. The JSON flag `current_access_verified` is always false.
+
+Search combines 1-16 literal words with AND (up to 256 characters), not raw
+FTS syntax. Up to 20 results, 1000 sources per index and the knowledge reader's
+existing extraction limits apply. SQLite FTS5 support is required; no new
+package dependency or automatic ingestion. The index is not encrypted, and
+its account binding is a consistency check, not an OS access-control boundary.
+Search results and indexed data may be sensitive, stale and untrusted. Keep
+the directory private, do not edit the database or use it from an untrusted
+directory, and do not share it. Deleting a database and its SQLite sidecars
+after all users close it removes the local index, but is not secure erasure
+of backups or storage remnants. A failed initialization may leave an empty
+file; preserve it and choose a new destination. No MCP cache search is exposed.
+
 ## Course update hints
 
 `moodlebridge updates ALG --since 1700000000` asks Moodle for changes
