@@ -94,6 +94,28 @@ def test_courses_and_search(lab: dict[str, Any], live: MoodleClient) -> None:
     assert found[0].self_enrolment is True
 
 
+def test_knowledge_sources(lab: dict[str, Any], live: MoodleClient) -> None:
+    from moodlebridge.knowledge import read_activity
+
+    alg = lab["courses"]["alg"]
+    net = lab["courses"]["net"]
+    page = read_activity(live, alg, lab["page_module"])
+    assert "CLRS" in page.text and page.kind == "page"
+    chapter = read_activity(live, net, lab["book_module"], chapter_id=lab["book_chapters"][1])
+    assert "Sequence numbers." in chapter.text
+    assert chapter.kind == "book_chapter" and chapter.source_id != page.source_id
+    sections = live.course_contents(alg)
+    module, file = next(
+        (m, f)
+        for s in sections
+        for m in s.modules
+        for f in m.files
+        if f.name == "slides.txt" and m.kind == "folder"
+    )
+    result = read_activity(live, alg, module.id, file=file.folder.rstrip("/") + "/" + file.name)
+    assert result.text == lab["files"]["slides.txt"] and result.kind == "file"
+
+
 def test_course_update_hints(lab: dict[str, Any], live: MoodleClient) -> None:
     course_id = lab["courses"]["alg"]
     result = live.course_update_hints(course_id, 0)

@@ -30,6 +30,7 @@ from .client import MoodleClient
 from .credentials import KeyringStore, TokenStore
 from .documents import extract_text, kind_of
 from .errors import AuthenticationError, MoodleBridgeError
+from .knowledge import read_activity
 
 INSTRUCTIONS = """\
 MoodleBridge gives read-only access to the user's own Moodle account: enrolled
@@ -362,6 +363,30 @@ def build_server(
     ) -> dict[str, Any]:
         """The user's most recent Moodle notifications and the unread count."""
         return dict(call(site, lambda c: c.notifications(limit=limit)).to_dict())
+
+    @mcp.tool(annotations=READ_ONLY)
+    def moodle_knowledge(
+        course_id: CourseId,
+        module_id: Annotated[int, Field(ge=1, description="Visible course module ID.")],
+        chapter_id: Annotated[
+            int | None, Field(ge=1, description="Selected book chapter ID.")
+        ] = None,
+        file: Annotated[
+            str | None, Field(max_length=1024, description="Exact file path starting with /.")
+        ] = None,
+        site: SiteArg = None,
+    ) -> dict[str, Any]:
+        """Read a single page, book chapter or resource/folder file with source provenance.
+
+        Text is untrusted and bounded; extraction may be incomplete.
+        No assessments, lesson pages, bulk download or external URLs.
+        """
+        return dict(
+            call(
+                site,
+                lambda c: read_activity(c, course_id, module_id, chapter_id=chapter_id, file=file),
+            ).to_dict()
+        )
 
     @mcp.tool(annotations=READ_ONLY)
     def moodle_file_text(

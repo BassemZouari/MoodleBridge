@@ -24,6 +24,7 @@ from .config import Config, Site, check_alias
 from .credentials import KeyringStore, TokenStore, check_token, env_var
 from .documents import extract_text
 from .errors import ConfigError, MoodleBridgeError
+from .knowledge import read_activity
 from .models import Record
 from .siteurl import BaseURL
 from .sync import SyncItem, safe_name, sync_course
@@ -699,6 +700,25 @@ def cmd_notifications(ctx: Context) -> None:
     ctx.out.emit(result, human)
 
 
+def cmd_knowledge(ctx: Context) -> None:
+    result = read_activity(
+        ctx.client(),
+        ctx.course(),
+        ctx.args.module,
+        chapter_id=ctx.args.chapter,
+        file=ctx.args.file,
+    )
+
+    def human() -> None:
+        print(result.title)
+        print(f"Source: {result.activity_url} ({result.kind}: {result.selector})")
+        print(result.text)
+        if result.text_capped:
+            print("[output capped]")
+
+    ctx.out.emit(result, human)
+
+
 def cmd_read(ctx: Context) -> None:
     client = ctx.client()
     data = client.read_file(ctx.args.url)
@@ -895,6 +915,12 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--lesson", type=int, help="lesson ID from the listing")
     p = add("notifications", cmd_notifications, "recent notifications")
     p.add_argument("--limit", type=int, default=20)
+    p = add("knowledge", cmd_knowledge, "read one course source with provenance")
+    course_arg(p)
+    p.add_argument("--module", type=int, required=True, help="course module ID")
+    selection = p.add_mutually_exclusive_group()
+    selection.add_argument("--chapter", type=int, help="book chapter ID")
+    selection.add_argument("--file", help="exact file path from course contents, starting with /")
     p = add("read", cmd_read, "print the text of a course file (PDF, HTML or text)")
     p.add_argument("url", help="file URL as shown by 'files'")
     p = add("download", cmd_download, "download one course file")
