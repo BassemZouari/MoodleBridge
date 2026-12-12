@@ -60,6 +60,21 @@ MOODLEBRIDGE_IT_LAB=.integration/lab.json uv run pytest tests/integration
 uv run python integration/lab.py down
 ```
 
+The integration matrix also runs a CLI-only, synthetic teacher roster
+aggregate probe after the student tests. It creates a separate fixture,
+checks explicit account/course/activity/group scope and effective
+capabilities, refuses unsupported assignment modes, and returns only a
+coarse band of active-enrolment, submit-capable roster size. Counts under
+ten are suppressed. This reduces exposure but is not formal anonymity
+or differential privacy, and repeated observations could reveal changes.
+The probe compares selected academic records before and after the reads.
+
+This is a test of a proposed server-side contract, not an installed
+external function, teacher client, permission grant, or production feature.
+It does not qualify reading submissions or grades, or writing grades.
+Do not run the probe against an institutional site. It is intentionally
+run after existing integration tests because it seeds additional courses.
+
 The site listens on `https://localhost:8443` only. The lab streams the
 Moodle checkout into a Docker volume with `git archive`, so the checkout itself
 is never modified. All images are pinned by digest.

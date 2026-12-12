@@ -130,6 +130,16 @@ def up(checkout: Path) -> None:
     print(f"Moodle {lab['release']} is ready at {WWWROOT}; details in {STATE / 'lab.json'}")
 
 
+def teacher_roster_probe() -> None:
+    """Run only against the existing disposable lab; never register a service."""
+    if not (STATE / "lab.json").is_file():
+        raise SystemExit("Create a disposable integration lab first.")
+    script = (HERE / "teacher_roster_probe.php").read_bytes()
+    target = "/tmp/moodlebridge-teacher-roster-probe.php"
+    compose("exec", "-T", "moodle", "sh", "-c", f"cat > {target}", input=script)
+    print(php(target, "--synthetic-lab").decode().strip())
+
+
 def down() -> None:
     compose("down", "--volumes", "--remove-orphans")
     subprocess.run(["docker", "volume", "rm", "--force", SOURCE_VOLUME], check=False)
@@ -144,10 +154,13 @@ def main() -> None:
     commands = parser.add_subparsers(dest="command", required=True)
     start = commands.add_parser("up", help="install and seed a fresh Moodle site")
     start.add_argument("checkout", type=Path, help="a git checkout of Moodle (4.5 or later)")
+    commands.add_parser("teacher-roster-probe", help="test a synthetic teacher aggregate contract")
     commands.add_parser("down", help="remove the lab's containers and volumes")
     args = parser.parse_args()
     if args.command == "up":
         up(args.checkout.resolve())
+    elif args.command == "teacher-roster-probe":
+        teacher_roster_probe()
     else:
         down()
 
