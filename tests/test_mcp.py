@@ -29,6 +29,7 @@ EXPECTED_TOOLS = {
     "moodle_pages",
     "moodle_books",
     "moodle_glossaries",
+    "moodle_lessons",
     "moodle_notifications",
     "moodle_file_text",
 }

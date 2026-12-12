@@ -298,3 +298,29 @@ class GlossaryEntries(Record):
     next_page: int | None
     truncated: bool
     entries: tuple[GlossaryEntry, ...]
+
+
+@dataclass(frozen=True)
+class Lesson(Record):
+    id: int
+    module_id: int
+    course_id: int
+    name: str
+    description: str | None
+    time_limit_seconds: int | None
+    practice: bool | None
+
+
+@dataclass(frozen=True)
+class LessonRestriction(Record):
+    reason: str
+    message: str
+
+
+@dataclass(frozen=True)
+class LessonAccess(Record):
+    lesson: Lesson
+    attempts: int
+    review_mode: bool
+    left_during_timed_session: bool
+    restrictions: tuple[LessonRestriction, ...]

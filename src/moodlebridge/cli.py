@@ -643,6 +643,33 @@ def cmd_glossaries(ctx: Context) -> None:
     ctx.out.emit(result, human)
 
 
+def cmd_lessons(ctx: Context) -> None:
+    course_id = ctx.course()
+    client = ctx.client()
+    if ctx.args.lesson is None:
+        items = client.lessons(course_id)
+        ctx.out.emit(
+            items,
+            lambda: table(
+                [(item.id, item.module_id, item.name) for item in items],
+                ["LESSON ID", "MODULE ID", "NAME"],
+            ),
+        )
+        return
+    result = client.lesson_access(course_id, ctx.args.lesson)
+
+    def human() -> None:
+        block(result.lesson.name, result.lesson.description or "")
+        print(f"Recorded attempts: {result.attempts}")
+        if result.restrictions:
+            for restriction in result.restrictions:
+                print(f"{restriction.reason}: {restriction.message}")
+        else:
+            print("No restrictions reported for the current account.")
+
+    ctx.out.emit(result, human)
+
+
 def cmd_notifications(ctx: Context) -> None:
     result = ctx.client().notifications(limit=ctx.args.limit)
 
@@ -844,6 +871,9 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--glossary", type=int, help="glossary ID from the listing")
     p.add_argument("--letter", default="ALL", help="ALL, SPECIAL or A-Z (if enabled)")
     p.add_argument("--page", type=int, default=0, help="zero-based entry page")
+    p = add("lessons", cmd_lessons, "list lessons or inspect access status")
+    course_arg(p)
+    p.add_argument("--lesson", type=int, help="lesson ID from the listing")
     p = add("notifications", cmd_notifications, "recent notifications")
     p.add_argument("--limit", type=int, default=20)
     p = add("read", cmd_read, "print the text of a course file (PDF, HTML or text)")

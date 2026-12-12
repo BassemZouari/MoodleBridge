@@ -36,6 +36,9 @@ from .models import (
     GlossaryEntries,
     GlossaryEntry,
     GradeItem,
+    Lesson,
+    LessonAccess,
+    LessonRestriction,
     Module,
     Notification,
     Notifications,
@@ -72,6 +75,8 @@ FUNCTIONS: frozenset[str] = frozenset(
         "mod_page_get_pages_by_courses",
         "mod_glossary_get_glossaries_by_courses",
         "mod_glossary_get_entries_by_letter",
+        "mod_lesson_get_lessons_by_courses",
+        "mod_lesson_get_lesson_access_information",
         "message_popup_get_popup_notifications",
     }
 )
@@ -85,6 +90,11 @@ FEATURES: Mapping[str, tuple[str, ...]] = {
     "glossary entries": (
         "mod_glossary_get_glossaries_by_courses",
         "mod_glossary_get_entries_by_letter",
+    ),
+    "lessons": ("mod_lesson_get_lessons_by_courses",),
+    "lesson access": (
+        "mod_lesson_get_lessons_by_courses",
+        "mod_lesson_get_lesson_access_information",
     ),
     "course search": ("core_course_search_courses",),
     "deadlines (timeline)": ("core_calendar_get_action_events_by_timesort",),
@@ -914,6 +924,90 @@ class MoodleClient:
             more and next_page is None,
             tuple(result),
         )
+
+    # ------------------------------------------------------------ lessons
+
+    def lessons(self, course_id: int) -> list[Lesson]:
+        """Project only student-facing lesson metadata; never expose raw records."""
+        _positive_id(course_id, "course_id")
+        data = _obj(
+            self._call("mod_lesson_get_lessons_by_courses", {"courseids": [course_id]}), "lessons"
+        )
+        raw_lessons = data.get("lessons")
+        if not isinstance(raw_lessons, list):
+            raise ProtocolError("unexpected_response", "Missing or invalid lessons.")
+        result = []
+        seen: set[int] = set()
+        for raw in raw_lessons:
+            item = _obj(raw, "lesson")
+            if item.get("course") != course_id:
+                continue
+            lesson_id = _id(item.get("id"), "lesson")
+            if lesson_id in seen:
+                raise ProtocolError("unexpected_response", "Duplicate lesson identifier.")
+            seen.add(lesson_id)
+            practice = item.get("practice")
+            limit = item.get("timelimit")
+            if practice is not None and (
+                type(practice) not in (int, bool) or practice not in (0, 1)
+            ):
+                raise ProtocolError("unexpected_response", "Invalid lesson practice flag.")
+            if limit is not None and (type(limit) is not int or limit < 0):
+                raise ProtocolError("unexpected_response", "Invalid lesson time limit.")
+            result.append(
+                Lesson(
+                    id=lesson_id,
+                    module_id=_id(item.get("coursemodule"), "lesson"),
+                    course_id=course_id,
+                    name=plain(item.get("name")),
+                    description=html_to_text(item["intro"], limit=20000)
+                    if "intro" in item
+                    else None,
+                    time_limit_seconds=limit,
+                    practice=bool(practice) if practice is not None else None,
+                )
+            )
+        return result
+
+    def lesson_access(self, course_id: int, lesson_id: int) -> LessonAccess:
+        """Read the current account's access information without opening an attempt."""
+        _positive_id(course_id, "course_id")
+        _positive_id(lesson_id, "lesson_id")
+        matches = [item for item in self.lessons(course_id) if item.id == lesson_id]
+        if len(matches) != 1:
+            raise MoodleBridgeError("not_found", "No unique lesson with that ID in this course.")
+        data = _obj(
+            self._call("mod_lesson_get_lesson_access_information", {"lessonid": lesson_id}),
+            "lesson access",
+        )
+        attempts = data.get("attemptscount")
+        review = data.get("reviewmode")
+        left = data.get("leftduringtimedsession")
+        restrictions = data.get("preventaccessreasons")
+        if (
+            type(attempts) is not int
+            or attempts < 0
+            or type(review) not in (bool, int)
+            or review not in (0, 1)
+            or type(left) not in (bool, int)
+            or left not in (0, 1)
+            or not isinstance(restrictions, list)
+            or len(restrictions) > 100
+        ):
+            raise ProtocolError("unexpected_response", "Invalid lesson access information.")
+        reasons = []
+        for raw in restrictions:
+            item = _obj(raw, "lesson restriction")
+            reason = item.get("reason")
+            if (
+                not isinstance(reason, str)
+                or not reason
+                or len(reason) > 128
+                or not all(c.isascii() and (c.isalnum() or c in "_-") for c in reason)
+            ):
+                raise ProtocolError("unexpected_response", "Invalid lesson restriction reason.")
+            reasons.append(LessonRestriction(reason, html_to_text(item.get("message"), limit=2000)))
+        return LessonAccess(matches[0], attempts, bool(review), bool(left), tuple(reasons))
 
     # ------------------------------------------------------------ notifications
 

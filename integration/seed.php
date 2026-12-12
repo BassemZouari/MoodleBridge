@@ -114,6 +114,15 @@ $glossarygen->create_entry(['glossaryid' => $glossary->id, 'userid' => $student-
 $glossarygen->create_entry(['glossaryid' => $glossary->id, 'userid' => $teacher->id,
     'concept' => 'Unapproved private term', 'definition' => 'Not approved.', 'approved' => 0]);
 
+$lesson = $gen->create_module('lesson', ['course' => $net->id, 'name' => 'Networking lesson',
+    'intro' => '<p>Transport overview.</p>', 'introformat' => FORMAT_HTML, 'practice' => 1,
+    'timelimit' => 0, 'usepassword' => 0]);
+$lockedlesson = $gen->create_module('lesson', ['course' => $net->id, 'name' => 'Locked lesson',
+    'usepassword' => 1, 'password' => 'synthetic-lesson-password']);
+$lessongen = $gen->get_plugin_generator('mod_lesson');
+$lessongen->create_content($lesson, ['title' => 'Transport overview']);
+$lessongen->create_content($lockedlesson, ['title' => 'Protected page']);
+
 $forumgen = $gen->get_plugin_generator('mod_forum');
 $news = forum_get_course_forum($alg->id, 'news');
 $announcement = $forumgen->create_discussion(['course' => $alg->id, 'forum' => $news->id,
@@ -154,6 +163,8 @@ echo json_encode([
     'page_module' => (int) $page->cmid,
     'book_module' => (int) $book->cmid,
     'glossary' => (int) $glossary->id,
+    'lesson' => (int) $lesson->id,
+    'lockedlesson' => (int) $lockedlesson->id,
     'book_chapters' => [(int) $chapter1->id, (int) $chapter2->id],
     'assignment' => ['id' => (int) $assign->id, 'module' => (int) $assign->cmid, 'due' => $due],
     'graded_assignment' => (int) $graded->id,

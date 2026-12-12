@@ -34,7 +34,7 @@ from .errors import AuthenticationError, MoodleBridgeError
 INSTRUCTIONS = """\
 MoodleBridge gives read-only access to the user's own Moodle account: enrolled
 courses, course contents and files, assignments, deadlines, grades, forums,
-announcements, pages, books, glossaries and notifications. It cannot submit,
+announcements, pages, books, glossaries, lessons and notifications. It cannot submit,
 post or change anything.
 
 Start with moodle_courses to find course IDs, or moodle_deadlines for what is due.
@@ -330,6 +330,17 @@ def build_server(
                 site, lambda c: c.glossary_entries(course_id, glossary_id, letter=letter, page=page)
             ).to_dict()
         )
+
+    @mcp.tool(annotations=READ_ONLY)
+    def moodle_lessons(
+        course_id: CourseId,
+        lesson_id: Annotated[int | None, Field(ge=1, description="Lesson ID.")] = None,
+        site: SiteArg = None,
+    ) -> dict[str, Any]:
+        """List lesson metadata or inspect access status; never open a lesson attempt."""
+        if lesson_id is None:
+            return {"lessons": dump(call(site, lambda c: c.lessons(course_id)))}
+        return dict(call(site, lambda c: c.lesson_access(course_id, lesson_id)).to_dict())
 
     @mcp.tool(annotations=READ_ONLY)
     def moodle_notifications(

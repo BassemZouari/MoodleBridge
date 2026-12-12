@@ -46,6 +46,7 @@ disables only the features that depend on it.
 | pages | `mod_page_get_pages_by_courses` |
 | books and chapter text | `core_course_get_contents` and the existing authenticated file endpoint |
 | glossaries | `mod_glossary_get_glossaries_by_courses`, `mod_glossary_get_entries_by_letter` |
+| lessons and access status | `mod_lesson_get_lessons_by_courses`, `mod_lesson_get_lesson_access_information` |
 | notifications | `message_popup_get_popup_notifications` |
 
 Files are downloaded from `webservice/pluginfile.php`, the token-authenticated
