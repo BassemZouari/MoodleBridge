@@ -183,6 +183,16 @@ def test_pages(lab: dict[str, Any], live: MoodleClient) -> None:
     assert "- CLRS" in pages[0].text
 
 
+def test_books(lab: dict[str, Any], live: MoodleClient) -> None:
+    course_id = lab["courses"]["net"]
+    (book,) = live.books(course_id)
+    assert book.module_id == lab["book_module"]
+    assert [c.id for c in book.chapters] == lab["book_chapters"]
+    assert [c.level for c in book.chapters] == [0, 1]
+    result = live.book_chapter(course_id, book.module_id, book.chapters[1].id)
+    assert "Sequence numbers." in result.text
+
+
 def test_notifications(lab: dict[str, Any], live: MoodleClient) -> None:
     notifications = live.notifications()
     assert notifications.unread >= 1
@@ -209,6 +219,19 @@ def test_cli(
     assert b"SUMMARY:Quiz 1" not in calendar
     assert calendar.endswith(b"END:VCALENDAR\r\n")
     assert "- CLRS" in run("pages", "ALG")[0]["text"]
+    books = run("books", "NET")
+    assert books[0]["module_id"] == lab["book_module"]
+    assert (
+        "Sequence numbers."
+        in run(
+            "books",
+            "NET",
+            "--module",
+            str(lab["book_module"]),
+            "--chapter",
+            str(lab["book_chapters"][1]),
+        )["text"]
+    )
 
 
 @pytest.mark.anyio

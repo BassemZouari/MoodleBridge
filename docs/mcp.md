@@ -86,6 +86,7 @@ fields in both).
 | `moodle_forum_discussions` | Discussions in a forum |
 | `moodle_discussion_posts` | All posts of one discussion |
 | `moodle_pages` | A course's pages, or the text of one page |
+| `moodle_books` | List visible books and chapter headings; read a selected chapter with module and chapter IDs |
 | `moodle_notifications` | Recent notifications and the unread count |
 | `moodle_file_text` | Text of a course file (PDF, HTML or plain text) from the configured site |
 

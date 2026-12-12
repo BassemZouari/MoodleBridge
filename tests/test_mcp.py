@@ -27,6 +27,7 @@ EXPECTED_TOOLS = {
     "moodle_forum_discussions",
     "moodle_discussion_posts",
     "moodle_pages",
+    "moodle_books",
     "moodle_notifications",
     "moodle_file_text",
 }

@@ -44,6 +44,7 @@ disables only the features that depend on it.
 | grades | `gradereport_user_get_grade_items`, `gradereport_overview_get_course_grades` |
 | forums and announcements | `mod_forum_get_forums_by_courses`, `mod_forum_get_forum_discussions`, `mod_forum_get_discussion_posts` |
 | pages | `mod_page_get_pages_by_courses` |
+| books and chapter text | `core_course_get_contents` and the existing authenticated file endpoint |
 | notifications | `message_popup_get_popup_notifications` |
 
 Files are downloaded from `webservice/pluginfile.php`, the token-authenticated
@@ -51,6 +52,11 @@ file endpoint used by the Moodle app.
 
 The allow-list is enforced in code: any other function name is rejected before
 a request is made.
+
+Book reading uses Moodle's exported chapter structure and HTML files, not
+browser scraping. It requires the mobile service to export the book contents.
+If the structure is absent or invalid, the command reports an error rather
+than inventing chapter links or bypassing access controls.
 
 ## Known differences between sites
 

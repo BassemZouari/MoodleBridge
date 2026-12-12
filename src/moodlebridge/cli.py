@@ -581,6 +581,35 @@ def cmd_pages(ctx: Context) -> None:
     ctx.out.emit(pages, human)
 
 
+def cmd_books(ctx: Context) -> None:
+    course_id = ctx.course()
+    module_id = ctx.args.module
+    chapter_id = ctx.args.chapter
+    client = ctx.client()
+    if chapter_id is not None:
+        if module_id is None:
+            raise MoodleBridgeError("invalid_argument", "--chapter requires --module.")
+        result = client.book_chapter(course_id, module_id, chapter_id)
+        ctx.out.emit(result, lambda: block(result.chapter.title, result.text))
+        return
+    books = client.books(course_id, module_id)
+
+    def human() -> None:
+        table(
+            [
+                (b.module_id, b.name, c.id, "  " * c.level + c.title)
+                for b in books
+                for c in b.chapters
+            ]
+            + [
+                (b.module_id, b.name, "-", "(no visible chapters)") for b in books if not b.chapters
+            ],
+            ["BOOK MODULE", "BOOK", "CHAPTER ID", "CHAPTER"],
+        )
+
+    ctx.out.emit(books, human)
+
+
 def cmd_notifications(ctx: Context) -> None:
     result = ctx.client().notifications(limit=ctx.args.limit)
 
@@ -773,6 +802,10 @@ def build_parser() -> argparse.ArgumentParser:
     p = add("pages", cmd_pages, "list a course's pages, or read one with --module")
     course_arg(p)
     p.add_argument("--module", type=int, help="module ID of the page to read")
+    p = add("books", cmd_books, "list book chapters or read one chapter")
+    course_arg(p)
+    p.add_argument("--module", type=int, help="book module ID")
+    p.add_argument("--chapter", type=int, help="chapter ID; requires --module")
     p = add("notifications", cmd_notifications, "recent notifications")
     p.add_argument("--limit", type=int, default=20)
     p = add("read", cmd_read, "print the text of a course file (PDF, HTML or text)")

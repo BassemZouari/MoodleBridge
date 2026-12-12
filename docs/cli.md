@@ -39,9 +39,22 @@ full name. Use `moodlebridge COMMAND --help` for every option.
 | `contents COURSE` | Sections and activities, with dates |
 | `files COURSE` | Downloadable files with their URLs |
 | `pages COURSE [--module ID]` | List pages, or print one page as text |
+| `books COURSE [--module ID] [--chapter ID]` | List book chapters or read a selected chapter. |
 | `read URL` | Print the text of a course file (PDF, HTML or plain text) |
 | `download URL [-o DIR] [--force]` | Save one file |
 | `sync COURSE DIR [--dry-run]` | Mirror all course files into a folder (see below) |
+
+### Books
+
+`moodlebridge books ALG` lists visible books and their ordered chapter IDs.
+`moodlebridge books ALG --module 80 --chapter 501` reads one selected chapter
+(use the actual IDs from the listing). The listing does not download chapter
+bodies. Hidden chapters are excluded, even if a more privileged token can
+access them. Invalid visibility or structure data produces an error.
+Chapter text is extracted as inert plain text, with a 2 MB
+download bound and a 100,000-character extraction bound. Embedded media is
+not downloaded. No new Moodle web-service function is required. The MCP
+tool `moodle_books` exposes the same read-only capability.
 
 ## Work and grades
 

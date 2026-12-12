@@ -16,11 +16,15 @@ from typing import IO, Any
 
 import httpx
 
+from .books import chapter_index
 from .config import Site
-from .errors import AuthenticationError, NotSupported, ProtocolError
+from .errors import AuthenticationError, MoodleBridgeError, NotSupported, ProtocolError
 from .models import (
     ActivityDate,
     Assignment,
+    Book,
+    BookChapter,
+    BookChapterText,
     Course,
     CourseFile,
     CourseGrades,
@@ -71,6 +75,7 @@ FUNCTIONS: frozenset[str] = frozenset(
 FEATURES: Mapping[str, tuple[str, ...]] = {
     "courses": ("core_enrol_get_users_courses",),
     "course contents and files": ("core_course_get_contents",),
+    "books": ("core_course_get_contents",),
     "course search": ("core_course_search_courses",),
     "deadlines (timeline)": ("core_calendar_get_action_events_by_timesort",),
     "assignments": ("mod_assign_get_assignments", "mod_assign_get_submission_status"),
@@ -723,6 +728,59 @@ class MoodleClient:
                 )
             )
         return result
+
+    # ------------------------------------------------------------ books
+
+    def _book_exports(
+        self, course_id: int, module_id: int | None = None
+    ) -> list[tuple[Book, list[tuple[BookChapter, str]]]]:
+        _positive_id(course_id, "course_id")
+        if module_id is not None:
+            _positive_id(module_id, "module_id")
+        raw = self._call("core_course_get_contents", {"courseid": course_id})
+        result = []
+        for section in _arr(raw, "course contents"):
+            s = _obj(section, "section")
+            if s.get("uservisible", True) is not True:
+                continue
+            for module in _arr(s.get("modules"), "section modules"):
+                m = _obj(module, "module")
+                if m.get("modname") != "book" or m.get("uservisible", True) is not True:
+                    continue
+                mid = _id(m.get("id"), "book module")
+                if module_id is not None and mid != module_id:
+                    continue
+                index = chapter_index(_arr(m.get("contents"), "book contents"), self.base)
+                book = Book(mid, course_id, plain(m.get("name")), tuple(c for c, _ in index))
+                result.append((book, index))
+        return result
+
+    def books(self, course_id: int, module_id: int | None = None) -> list[Book]:
+        """List visible books and chapter headings without downloading chapter bodies."""
+        result = [book for book, _ in self._book_exports(course_id, module_id)]
+        if module_id is not None and not result:
+            raise MoodleBridgeError(
+                "not_found", "No visible book with that module ID in this course."
+            )
+        return result
+
+    def book_chapter(self, course_id: int, module_id: int, chapter_id: int) -> BookChapterText:
+        """Read one explicitly selected visible chapter, with bounded HTML extraction."""
+        _positive_id(chapter_id, "chapter_id")
+        matches = self._book_exports(course_id, module_id)
+        if len(matches) != 1:
+            raise MoodleBridgeError("not_found", "No unique visible book with that module ID.")
+        book, index = matches[0]
+        for chapter, url in index:
+            if chapter.id == chapter_id:
+                data = self.read_file(url, max_bytes=2_000_000)
+                return BookChapterText(
+                    book.module_id,
+                    course_id,
+                    chapter,
+                    html_to_text(data.decode("utf-8", errors="replace"), limit=100_000),
+                )
+        raise MoodleBridgeError("not_found", "No visible chapter with that ID in this book.")
 
     # ------------------------------------------------------------ notifications
 

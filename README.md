@@ -10,7 +10,7 @@ Moodle mobile app uses. From the command line, or through a
 VS Code and other MCP clients, you can:
 
 - list deadlines and export them to a local iCalendar file
-- read announcements, forum posts and course pages
+- read announcements, forum posts, course pages and book chapters
 - check grades and feedback
 - extract text from course PDFs
 - mirror a course's files to a folder
@@ -122,9 +122,9 @@ The CLI and MCP server share the same read-only client. See [Architecture](docs/
 
 ## Use it from an AI assistant
 
-`moodlebridge mcp` runs an MCP server on stdio with 17 read-only tools. They
+`moodlebridge mcp` runs an MCP server on stdio with 18 read-only tools. They
 cover courses, contents, deadlines, assignments, submission status, grades,
-quizzes, announcements, forums, pages, notifications and file text.
+quizzes, announcements, forums, pages, books, notifications and file text.
 
 ```console
 claude mcp add --scope user moodle -- moodlebridge mcp   # Claude Code
