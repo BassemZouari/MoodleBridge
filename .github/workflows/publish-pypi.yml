@@ -1,0 +1,105 @@
+name: Publish to PyPI
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Existing stable GitHub release tag (vX.Y.Z)
+        required: true
+        type: string
+      publish:
+        description: Actually publish to PyPI (requires owner-configured trusted publisher)
+        type: boolean
+        default: false
+      recover_partial:
+        description: Explicitly recover a partial matching PyPI release (requires publish)
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pypi-publishing
+  cancel-in-progress: false
+
+jobs:
+  verify:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      attestations: read
+    outputs:
+      version: ${{ steps.verify.outputs.version }}
+      commit: ${{ steps.verify.outputs.commit }}
+      wheel_sha256: ${{ steps.verify.outputs.wheel_sha256 }}
+      sdist_sha256: ${{ steps.verify.outputs.sdist_sha256 }}
+      upload_wheel: ${{ steps.verify.outputs.upload_wheel }}
+      upload_sdist: ${{ steps.verify.outputs.upload_sdist }}
+      upload_count: ${{ steps.verify.outputs.upload_count }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Verify published release artifacts
+        id: verify
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ inputs.tag }}
+          PUBLISH: ${{ inputs.publish }}
+          RECOVER: ${{ inputs.recover_partial }}
+        run: |
+          args=()
+          if [ "$PUBLISH" = true ]; then args+=(--prepare-upload); fi
+          if [ "$RECOVER" = true ]; then args+=(--recover-partial); fi
+          python3 integration/pypi_release.py "$RELEASE_TAG" dist --upload-dir upload --output "$GITHUB_OUTPUT" "${args[@]}"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: steps.verify.outputs.upload_count != '0'
+        with:
+          name: verified-distributions
+          path: upload/
+          if-no-files-found: error
+          retention-days: 7
+
+  publish:
+    needs: verify
+    if: inputs.publish && github.ref == 'refs/heads/main' && needs.verify.outputs.upload_count != '0'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: pypi
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: verified-distributions
+          path: dist/
+      - name: Verify transferred bytes
+        env:
+          VERSION: ${{ needs.verify.outputs.version }}
+          WHEEL_SHA256: ${{ needs.verify.outputs.wheel_sha256 }}
+          SDIST_SHA256: ${{ needs.verify.outputs.sdist_sha256 }}
+          UPLOAD_WHEEL: ${{ needs.verify.outputs.upload_wheel }}
+          UPLOAD_SDIST: ${{ needs.verify.outputs.upload_sdist }}
+          UPLOAD_COUNT: ${{ needs.verify.outputs.upload_count }}
+        run: |
+          set -euo pipefail
+          checks=()
+          case "$UPLOAD_WHEEL" in
+            true) checks+=("$WHEEL_SHA256  dist/moodlebridge-$VERSION-py3-none-any.whl");;
+            false) ;;
+            *) exit 1;;
+          esac
+          case "$UPLOAD_SDIST" in
+            true) checks+=("$SDIST_SHA256  dist/moodlebridge-$VERSION.tar.gz");;
+            false) ;;
+            *) exit 1;;
+          esac
+          test "${#checks[@]}" -eq "$UPLOAD_COUNT"
+          test "$UPLOAD_COUNT" -ge 1
+          test "$(find dist -mindepth 1 -maxdepth 1 | wc -l)" -eq "$UPLOAD_COUNT"
+          printf '%s\n' "${checks[@]}" | sha256sum --check --strict
+      - uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # v1.14.3
