@@ -6,6 +6,7 @@ fields that matter. Everything here is synthetic.
 
 from __future__ import annotations
 
+import json
 import re
 from collections.abc import Callable
 from dataclasses import dataclass, field
@@ -441,6 +442,54 @@ class FakeMoodle:
         self.files.setdefault("/31/mod_folder/content/0/intro.txt", b"hello sorted")
         self.files.setdefault("/31/mod_folder/content/0/extra/deep.txt", b"deep")
         self.files.setdefault("/40/mod_forum/attachment/81/notes.txt", b"notes")
+
+    def with_book(self) -> dict[str, Any]:
+        """Install a synthetic book export without changing unrelated fixtures."""
+
+        def chapter(cid: int, title: str, level: int, hidden: int = 0, children=None):
+            return {
+                "title": title,
+                "href": f"{cid}/index.html",
+                "level": level,
+                "hidden": hidden,
+                "subitems": children or [],
+            }
+
+        tree = [
+            chapter(501, "First &amp; foremost", 0, children=[chapter(502, "Details", 1)]),
+            chapter(503, "Hidden chapter", 0, hidden=1),
+            chapter(504, "Second", 0),
+        ]
+        contents = [{"type": "content", "filename": "structure", "content": json.dumps(tree)}]
+        for item in (501, 502, 503, 504):
+            path = f"/91/mod_book/chapter/{item}/index.html"
+            contents.append(
+                {
+                    "type": "file",
+                    "filename": "index.html",
+                    "filepath": f"/{item}/",
+                    "filesize": 0,
+                    "fileurl": self.base + "/webservice/pluginfile.php" + path,
+                }
+            )
+            self.files[path] = b"<h2>Chapter text</h2><p>Visible.</p><script>hidden</script>"
+        module = {
+            "id": 80,
+            "modname": "book",
+            "name": "Systems handbook",
+            "uservisible": True,
+            "contents": contents,
+        }
+        original = self.handlers["core_course_get_contents"]
+
+        def course_contents(params: dict[str, Any]) -> Any:
+            sections = original(params)
+            if str(params.get("courseid")) == "101":
+                sections[0]["modules"].append(module)
+            return sections
+
+        self.handlers["core_course_get_contents"] = course_contents
+        return module
 
     def functions(self, names: list[str]) -> None:
         info = self.handlers["core_webservice_get_site_info"]({})

@@ -94,6 +94,15 @@ $gradedassign->save_grade($student->id, (object) [
 $quiz = $gen->create_module('quiz', ['course' => $net->id, 'name' => 'Quiz 1',
     'timeopen' => $now - DAYSECS, 'timeclose' => $now + 5 * DAYSECS, 'timelimit' => 1800, 'attempts' => 2]);
 
+$book = $gen->create_module('book', ['course' => $net->id, 'name' => 'Networking handbook']);
+$bookgen = $gen->get_plugin_generator('mod_book');
+$chapter1 = $bookgen->create_chapter(['bookid' => $book->id, 'pagenum' => 1,
+    'title' => 'Transport', 'content' => '<p>Reliable delivery.</p>', 'contentformat' => FORMAT_HTML]);
+$chapter2 = $bookgen->create_chapter(['bookid' => $book->id, 'pagenum' => 2, 'subchapter' => 1,
+    'title' => 'TCP', 'content' => '<p>Sequence numbers.</p>', 'contentformat' => FORMAT_HTML]);
+$bookgen->create_chapter(['bookid' => $book->id, 'pagenum' => 3, 'hidden' => 1,
+    'title' => 'Hidden test chapter', 'content' => '<p>Hidden synthetic text.</p>']);
+
 $forumgen = $gen->get_plugin_generator('mod_forum');
 $news = forum_get_course_forum($alg->id, 'news');
 $announcement = $forumgen->create_discussion(['course' => $alg->id, 'forum' => $news->id,
@@ -132,6 +141,8 @@ echo json_encode([
         'extra.txt' => $files['extra'],
     ],
     'page_module' => (int) $page->cmid,
+    'book_module' => (int) $book->cmid,
+    'book_chapters' => [(int) $chapter1->id, (int) $chapter2->id],
     'assignment' => ['id' => (int) $assign->id, 'module' => (int) $assign->cmid, 'due' => $due],
     'graded_assignment' => (int) $graded->id,
     'quiz' => (int) $quiz->id,

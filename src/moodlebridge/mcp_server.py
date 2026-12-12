@@ -34,7 +34,7 @@ from .errors import AuthenticationError, MoodleBridgeError
 INSTRUCTIONS = """\
 MoodleBridge gives read-only access to the user's own Moodle account: enrolled
 courses, course contents and files, assignments, deadlines, grades, forums,
-announcements, pages and notifications. It cannot submit, post or change anything.
+announcements, pages, books and notifications. It cannot submit, post or change anything.
 
 Start with moodle_courses to find course IDs, or moodle_deadlines for what is due.
 Use moodle_course_contents to find activities and file URLs, then moodle_file_text
@@ -294,6 +294,22 @@ def build_server(
                 for p in pages
             ]
         }
+
+    @mcp.tool(annotations=READ_ONLY)
+    def moodle_books(
+        course_id: CourseId,
+        module_id: Annotated[int | None, Field(ge=1, description="Book module ID.")] = None,
+        chapter_id: Annotated[int | None, Field(ge=1, description="Chapter ID to read.")] = None,
+        site: SiteArg = None,
+    ) -> dict[str, Any]:
+        """List visible book chapters, or read one chapter by module and chapter ID."""
+        if chapter_id is not None:
+            if module_id is None:
+                raise ToolError("invalid_argument: chapter_id requires module_id")
+            return dict(
+                call(site, lambda c: c.book_chapter(course_id, module_id, chapter_id)).to_dict()
+            )
+        return {"books": dump(call(site, lambda c: c.books(course_id, module_id)))}
 
     @mcp.tool(annotations=READ_ONLY)
     def moodle_notifications(

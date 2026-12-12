@@ -242,3 +242,26 @@ class Quiz(Record):
     closes: datetime | None
     time_limit_minutes: int | None
     attempts_allowed: int | None
+
+
+@dataclass(frozen=True)
+class BookChapter(Record):
+    id: int
+    title: str
+    level: int
+
+
+@dataclass(frozen=True)
+class Book(Record):
+    module_id: int
+    course_id: int
+    name: str
+    chapters: tuple[BookChapter, ...]
+
+
+@dataclass(frozen=True)
+class BookChapterText(Record):
+    module_id: int
+    course_id: int
+    chapter: BookChapter
+    text: str
