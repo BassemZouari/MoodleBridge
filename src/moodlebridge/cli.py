@@ -863,7 +863,13 @@ def cmd_sync(ctx: Context) -> None:
 def cmd_mcp(ctx: Context) -> None:
     from .mcp_server import serve
 
-    serve(site=ctx.args.site, config_path=ctx.config_path, store=ctx.store)
+    serve(
+        site=ctx.args.site,
+        config_path=ctx.config_path,
+        store=ctx.store,
+        index_path=Path(ctx.args.index) if ctx.args.index is not None else None,
+        index_course_id=ctx.args.index_course,
+    )
 
 
 def cmd_mcp_config(ctx: Context) -> None:
@@ -1041,7 +1047,9 @@ def build_parser() -> argparse.ArgumentParser:
     course_arg(p)
     p.add_argument("destination", help="folder for this course's files")
     p.add_argument("--dry-run", action="store_true", help="show what would happen")
-    add("mcp", cmd_mcp, "run the MCP server on stdio (for AI assistants)")
+    p = add("mcp", cmd_mcp, "run the MCP server on stdio (for AI assistants)")
+    p.add_argument("--index", help="opt in to live retrieval from one local knowledge index")
+    p.add_argument("--index-course", type=int, help="numeric course ID for the opted-in index")
     add("mcp-config", cmd_mcp_config, "print an MCP client configuration snippet")
     return parser
 

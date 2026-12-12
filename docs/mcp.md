@@ -119,3 +119,29 @@ them. See the [security model](security.md#prompt-injection-through-course-conte
   mobile app; `moodlebridge doctor` lists what is available.
 - **Logs**: MCP clients show the server's standard error output in their logs
   (Claude Desktop: *Settings → Developer*). MoodleBridge never logs tokens.
+
+## Optional live retrieval from a local index
+
+By default, the server exposes no index tools. The owner can explicitly enable
+one additional read-only tool for a single existing index, site and course:
+
+```bash
+moodlebridge --site uni mcp --index /private/alg.sqlite --index-course 101
+```
+
+Replace the alias, absolute path and course ID with your own selections. The
+index must match the configured account and course. This startup option is
+not added automatically to MCP client configurations; it is not a new Moodle
+permission. Normal Moodle tools retain their existing site scope.
+
+Use the local `index-list` command to select a source ID and snapshot token,
+then explicitly provide both to the assistant for `moodle_index_source`.
+The tool accepts no path, course, URL, query or arbitrary selector. It verifies
+the selected metadata token and opens a new authenticated Moodle client for
+each read. It returns only the current selected source with live provenance,
+or fails if access, identity, selection or scope cannot be verified. Live text
+may differ from the snapshot. No cached text, snippets or index listing are
+returned, no index update occurs, and no fallback to cached data exists.
+The local index selection is checked at lookup time, not held locked across
+the network operation. This is not a guarantee of continued access after the
+request. The existing trusted-private-directory requirements apply.
