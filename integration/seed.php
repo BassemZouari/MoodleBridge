@@ -103,6 +103,17 @@ $chapter2 = $bookgen->create_chapter(['bookid' => $book->id, 'pagenum' => 2, 'su
 $bookgen->create_chapter(['bookid' => $book->id, 'pagenum' => 3, 'hidden' => 1,
     'title' => 'Hidden test chapter', 'content' => '<p>Hidden synthetic text.</p>']);
 
+$glossary = $gen->create_module('glossary', ['course' => $net->id, 'name' => 'Networking terms',
+    'showall' => 1, 'showalphabet' => 1, 'showspecial' => 0, 'defaultapproval' => 0]);
+$glossarygen = $gen->get_plugin_generator('mod_glossary');
+$glossarygen->create_entry(['glossaryid' => $glossary->id, 'userid' => $teacher->id,
+    'concept' => 'Packet', 'definition' => '<p>Unit of network data.</p>',
+    'definitionformat' => FORMAT_HTML, 'approved' => 1]);
+$glossarygen->create_entry(['glossaryid' => $glossary->id, 'userid' => $student->id,
+    'concept' => 'Buffer', 'definition' => '<p>Temporary storage.</p>', 'approved' => 0]);
+$glossarygen->create_entry(['glossaryid' => $glossary->id, 'userid' => $teacher->id,
+    'concept' => 'Unapproved private term', 'definition' => 'Not approved.', 'approved' => 0]);
+
 $forumgen = $gen->get_plugin_generator('mod_forum');
 $news = forum_get_course_forum($alg->id, 'news');
 $announcement = $forumgen->create_discussion(['course' => $alg->id, 'forum' => $news->id,
@@ -142,6 +153,7 @@ echo json_encode([
     ],
     'page_module' => (int) $page->cmid,
     'book_module' => (int) $book->cmid,
+    'glossary' => (int) $glossary->id,
     'book_chapters' => [(int) $chapter1->id, (int) $chapter2->id],
     'assignment' => ['id' => (int) $assign->id, 'module' => (int) $assign->cmid, 'due' => $due],
     'graded_assignment' => (int) $graded->id,

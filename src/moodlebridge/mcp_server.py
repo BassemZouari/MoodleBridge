@@ -34,7 +34,8 @@ from .errors import AuthenticationError, MoodleBridgeError
 INSTRUCTIONS = """\
 MoodleBridge gives read-only access to the user's own Moodle account: enrolled
 courses, course contents and files, assignments, deadlines, grades, forums,
-announcements, pages, books and notifications. It cannot submit, post or change anything.
+announcements, pages, books, glossaries and notifications. It cannot submit,
+post or change anything.
 
 Start with moodle_courses to find course IDs, or moodle_deadlines for what is due.
 Use moodle_course_contents to find activities and file URLs, then moodle_file_text
@@ -310,6 +311,25 @@ def build_server(
                 call(site, lambda c: c.book_chapter(course_id, module_id, chapter_id)).to_dict()
             )
         return {"books": dump(call(site, lambda c: c.books(course_id, module_id)))}
+
+    @mcp.tool(annotations=READ_ONLY)
+    def moodle_glossaries(
+        course_id: CourseId,
+        glossary_id: Annotated[int | None, Field(ge=1, description="Glossary ID.")] = None,
+        letter: Annotated[str, Field(description="ALL, SPECIAL or A-Z, if enabled.")] = "ALL",
+        page: Annotated[int, Field(ge=0, le=500)] = 0,
+        site: SiteArg = None,
+    ) -> dict[str, Any]:
+        """List course glossaries, or browse one page of 20 entries."""
+        if glossary_id is None:
+            if page != 0 or letter != "ALL":
+                raise ToolError("invalid_argument: page and letter require glossary_id")
+            return {"glossaries": dump(call(site, lambda c: c.glossaries(course_id)))}
+        return dict(
+            call(
+                site, lambda c: c.glossary_entries(course_id, glossary_id, letter=letter, page=page)
+            ).to_dict()
+        )
 
     @mcp.tool(annotations=READ_ONLY)
     def moodle_notifications(

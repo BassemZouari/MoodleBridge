@@ -40,6 +40,7 @@ full name. Use `moodlebridge COMMAND --help` for every option.
 | `files COURSE` | Downloadable files with their URLs |
 | `pages COURSE [--module ID]` | List pages, or print one page as text |
 | `books COURSE [--module ID] [--chapter ID]` | List book chapters or read a selected chapter. |
+| `glossaries COURSE [--glossary ID] [--letter LETTER] [--page N]` | List glossaries or browse a bounded page of entries. |
 | `read URL` | Print the text of a course file (PDF, HTML or plain text) |
 | `download URL [-o DIR] [--force]` | Save one file |
 | `sync COURSE DIR [--dry-run]` | Mirror all course files into a folder (see below) |
@@ -55,6 +56,21 @@ Chapter text is extracted as inert plain text, with a 2 MB
 download bound and a 100,000-character extraction bound. Embedded media is
 not downloaded. No new Moodle web-service function is required. The MCP
 tool `moodle_books` exposes the same read-only capability.
+
+### Glossaries
+
+Use `moodlebridge glossaries NET` to discover glossary IDs, then
+`moodlebridge glossaries NET --glossary 61` to browse entries. Each page
+contains at most 20 entries. Use `--page N` (zero-based, 0-500) and
+`--letter A`, `--letter SPECIAL` or `--letter ALL` (default) if the
+glossary enables the corresponding mode. The server reports the matching
+count; pagination is not a consistent snapshot if entries change.
+A true JSON/MCP `truncated` flag (or CLI notice) means more results were
+reported but cannot be paged safely; refine the letter filter.
+Definitions are inert plain text, bounded to 20,000 characters per entry.
+Approved entries and the user's own pending entries may be returned.
+Other unapproved entries, author IDs, ratings, comments and attachments
+are not exposed. The tool does not approve, add or modify entries.
 
 ## Work and grades
 

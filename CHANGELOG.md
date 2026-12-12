@@ -8,6 +8,8 @@ All notable changes to MoodleBridge are documented here. The format follows
 
 ### Added
 
+- Read-only glossary discovery and paginated definition browsing via CLI and MCP.
+
 - Read-only book chapter navigation and selected chapter text via CLI and MCP.
   Uses the existing course-contents and authenticated file APIs.
 

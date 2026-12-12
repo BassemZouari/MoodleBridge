@@ -390,6 +390,45 @@ def default_handlers() -> dict[str, Callable[[dict[str, Any]], Any]]:
             ],
             "warnings": [],
         },
+        "mod_glossary_get_glossaries_by_courses": lambda p: {
+            "glossaries": [
+                {
+                    "id": 61,
+                    "coursemodule": 91,
+                    "course": 101,
+                    "name": "Systems terms",
+                    "intro": "<p>Key terms</p>",
+                    "showall": 1,
+                    "showalphabet": 1,
+                    "showspecial": 0,
+                }
+            ],
+            "warnings": [],
+        },
+        "mod_glossary_get_entries_by_letter": lambda p: {
+            "count": 2,
+            "entries": [
+                {
+                    "id": 701,
+                    "glossaryid": 61,
+                    "userid": 77,
+                    "approved": True,
+                    "concept": "Atomicity",
+                    "definition": "<p>All or nothing.</p><script>hidden</script>",
+                    "timemodified": NOW,
+                },
+                {
+                    "id": 702,
+                    "glossaryid": 61,
+                    "userid": USER_ID,
+                    "approved": False,
+                    "concept": "Buffer",
+                    "definition": "<p>Temporary storage.</p>",
+                    "timemodified": NOW,
+                },
+            ],
+            "warnings": [],
+        },
         "message_popup_get_popup_notifications": lambda p: {
             "notifications": [
                 {

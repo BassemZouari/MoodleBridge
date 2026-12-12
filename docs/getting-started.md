@@ -57,6 +57,7 @@ moodlebridge deadlines           # what is due in the next 14 days
 moodlebridge calendar deadlines.ics --days 30  # export a local snapshot
 moodlebridge contents ALG        # sections and activities of a course
 moodlebridge books ALG           # visible book chapters and IDs
+moodlebridge glossaries NET      # list course glossaries
 moodlebridge announcements ALG
 moodlebridge grades              # overview; add -c ALG for one course
 ```
