@@ -10,7 +10,7 @@ under consideration. Issues and discussion are welcome before any work starts.
 
 - **Lesson content.** Investigate safe content-only retrieval without
   exposing assessment answers, bypassing restrictions or changing attempts.
-- **Packaging.** Publish to PyPI with trusted publishing.
+- **Packaging.** Qualify the separate [PyPI trusted publishing workflow](docs/pypi-publishing.md) and owner setup.
 
 ## Later
 
