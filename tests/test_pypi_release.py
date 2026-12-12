@@ -1,10 +1,14 @@
 import hashlib
 import io
+import json
+import shutil
 import tarfile
 import zipfile
+from pathlib import Path
 
 import pytest
 
+from integration import pypi_release
 from integration.pypi_release import (
     names_for,
     release_assets,
@@ -21,7 +25,7 @@ META = b"Name: moodlebridge\nVersion: 1.4.0\n"
 WHEEL, SDIST = names_for(VERSION)
 
 
-def fixture_release(path, *, wheel_source=None, source_meta=META, extra=False):
+def fixture_release(path, *, wheel_source=None, source_meta=META, extra=False, source_files=None):
     with zipfile.ZipFile(path / WHEEL, "w") as z:
         z.writestr(
             "moodlebridge/__init__.py",
@@ -31,7 +35,7 @@ def fixture_release(path, *, wheel_source=None, source_meta=META, extra=False):
         if extra:
             z.writestr("evil.py", b"unexpected")
     with tarfile.open(path / SDIST, "w:gz") as t:
-        for name, data in {**TRACKED, "PKG-INFO": source_meta}.items():
+        for name, data in {**TRACKED, **(source_files or {}), "PKG-INFO": source_meta}.items():
             member = tarfile.TarInfo(f"moodlebridge-{VERSION}/{name}")
             member.size = len(data)
             t.addfile(member, io.BytesIO(data))
@@ -170,3 +174,49 @@ def test_recovery_rejects_mismatches(bad):
         metadata["urls"] = []
     with pytest.raises(ValueError, match=r"PyPI"):
         select_uploads(VERSION, HASHES, metadata, recover=True)
+
+
+@pytest.mark.parametrize("case", ["matching", "changed", "untracked"])
+def test_verify_release_checks_full_tagged_tree(tmp_path, monkeypatch, case):
+    fixture = tmp_path / "fixture"
+    fixture.mkdir()
+    dotfile = b"dist/\n"
+    release = fixture_release(fixture, source_files={".gitignore": dotfile})
+    commit = "a" * 40
+    tracked = dict(TRACKED)
+    if case != "untracked":
+        tracked[".gitignore"] = dotfile if case == "matching" else b"different\n"
+    attestations = []
+
+    def fake_command(*args):
+        if args == ("git", "rev-parse", "--verify", f"refs/tags/{TAG}^{{commit}}"):
+            return commit.encode()
+        if args == ("git", "merge-base", "--is-ancestor", commit, "HEAD"):
+            return b""
+        if args == ("git", "ls-tree", "-r", "-z", "--name-only", commit):
+            return ("\0".join(tracked) + "\0").encode()
+        if args[:2] == ("git", "show"):
+            return tracked[args[2].removeprefix(commit + ":")]
+        if args[:4] == ("gh", "release", "view", TAG):
+            return json.dumps(release).encode()
+        if args[:4] == ("gh", "release", "download", TAG):
+            target = Path(args[args.index("--dir") + 1])
+            for name in (WHEEL, SDIST):
+                shutil.copyfile(fixture / name, target / name)
+            return b""
+        if args[:3] == ("gh", "attestation", "verify"):
+            assert args[args.index("--source-digest") + 1] == commit
+            assert args[args.index("--source-ref") + 1] == f"refs/tags/{TAG}"
+            attestations.append(Path(args[3]).name)
+            return b""
+        pytest.fail(f"Unexpected command: {args}")
+
+    monkeypatch.setattr(pypi_release, "command", fake_command)
+    if case == "matching":
+        result = pypi_release.verify_release(TAG, tmp_path / "dist")
+        assert result["commit"] == commit
+        assert result["version"] == VERSION
+    else:
+        with pytest.raises(ValueError, match="Source archive parity failed"):
+            pypi_release.verify_release(TAG, tmp_path / "dist")
+    assert attestations == [WHEEL, SDIST]
